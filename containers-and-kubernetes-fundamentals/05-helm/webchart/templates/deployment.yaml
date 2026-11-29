@@ -1,0 +1,29 @@
+{{- /*
+Deployment template for webchart (lesson 21, Helm Basics).
+The same Deployment as 02-first-app, with blanks that Helm fills in:
+  .Release.Name        the release name from the command, such as web
+  .Values.replicaCount from values.yaml, --set or -f
+  .Values.image.tag    from values.yaml, --set or -f
+This comment is a template comment, so it does not appear in the rendered YAML.
+*/ -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}
+    spec:
+      containers:
+        - name: web
+          image: "nginx:{{ .Values.image.tag }}"
+          ports:
+            - containerPort: 80

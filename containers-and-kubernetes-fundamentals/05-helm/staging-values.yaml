@@ -1,0 +1,6 @@
+# staging-values.yaml: the settings for a "staging" copy of the app, kept in a file
+# instead of typing --set flags. Only the keys you want to change need to be here;
+# everything else comes from webchart/values.yaml.
+# Use it:  helm upgrade web ./webchart -f staging-values.yaml
+# Preview: helm template web ./webchart -f staging-values.yaml
+replicaCount: 3

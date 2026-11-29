@@ -1,0 +1,19 @@
+{{- /*
+Service template for webchart (lesson 21, Helm Basics).
+A ClusterIP Service named after the release. It selects the pods labelled
+app: <release name> and sends .Values.service.port to port 80 of each ready pod.
+From your laptop: kubectl port-forward svc/web 8080:80 (for the release web).
+*/ -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app: {{ .Release.Name }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ .Release.Name }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: 80

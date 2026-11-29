@@ -1,0 +1,16 @@
+# Service for lesson 19, Kubernetes Rolling Updates and Rollbacks, Hands-On.
+# The same ClusterIP Service as in 02-first-app: port 80 of the Service web goes to port 80
+# of every READY pod labelled app: web, so pods that are starting or broken get no traffic.
+# Apply:   kubectl apply -f deployment.yaml -f service.yaml
+# Remove:  kubectl delete -f deployment.yaml -f service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  type: ClusterIP
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 80

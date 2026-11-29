@@ -1,0 +1,30 @@
+# 06-hpa: the HorizontalPodAutoscaler for the Deployment cpu-app.
+#
+# Keep the average CPU use of cpu-app's pods at 50% of their CPU request (100m in app.yaml, so 50m
+# per pod), with at least 1 and at most 5 replicas. The HPA checks every 15 seconds and sets the
+# Deployment's replica count to ceil(current replicas x current utilisation / 50).
+#
+# The same object from the command line (recent kubectl):
+#   kubectl autoscale deployment cpu-app --cpu=50% --min=1 --max=5
+#
+# Apply:  kubectl apply -f hpa.yaml
+# Watch:  kubectl get hpa -w
+# Delete: kubectl delete -f hpa.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: cpu-app
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: cpu-app
+  minReplicas: 1
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50

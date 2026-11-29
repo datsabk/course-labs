@@ -1,0 +1,38 @@
+# Deployment for lesson 19, Kubernetes Rolling Updates and Rollbacks, Hands-On.
+# Three nginx pods labelled app: web. Applying this file creates revision 1, nginx:1.26.
+# revisionHistoryLimit and the strategy below are the defaults, written out so you can see them.
+# Apply:   kubectl apply -f deployment.yaml -f service.yaml
+# Update:  kubectl set image deployment/web web=nginx:1.27
+# Watch:   kubectl rollout status deployment/web
+# Undo:    kubectl rollout undo deployment/web
+# Remove:  kubectl delete -f deployment.yaml -f service.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 3
+  revisionHistoryLimit: 10   # old ReplicaSets kept for rollbacks (default 10)
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%          # with 3 replicas, 0.75 rounds up: 1 extra pod allowed
+      maxUnavailable: 25%    # with 3 replicas, 0.75 rounds down: 0 pods may be missing
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.26
+          ports:
+            - containerPort: 80
+          readinessProbe:    # a new pod gets traffic, and counts as available, only once this passes
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 5

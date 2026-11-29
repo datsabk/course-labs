@@ -1,0 +1,24 @@
+# Deployment for lesson 18, Deploy Your First App to Kubernetes, Hands-On.
+# Three identical nginx pods, each stamped with the label app: web.
+# The Service in service.yaml finds the pods by that label.
+# Apply:   kubectl apply -f deployment.yaml -f service.yaml
+# Remove:  kubectl delete -f deployment.yaml -f service.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 80

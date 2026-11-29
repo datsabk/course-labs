@@ -1,0 +1,17 @@
+# values.yaml: the default values for webchart.
+# The templates read them as .Values.<key>, for example .Values.replicaCount.
+# Override them for one install or upgrade:
+#   with a flag:  helm install web ./webchart --set replicaCount=2
+#   with a file:  helm upgrade web ./webchart -f staging-values.yaml
+# --set beats -f, and -f beats this file.
+
+# How many nginx pods the Deployment runs.
+replicaCount: 1
+
+image:
+  # The nginx image tag. The template builds the image name as nginx:<tag>.
+  tag: "1.27-alpine"
+
+service:
+  # The port of the ClusterIP Service. It always sends traffic to port 80 of the pods.
+  port: 80

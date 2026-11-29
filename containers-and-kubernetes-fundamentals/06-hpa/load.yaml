@@ -1,0 +1,35 @@
+# 06-hpa: the load generator.
+#
+# One busybox pod that requests http://cpu-app over and over, pausing 10 milliseconds between
+# requests, like the load generator in the Kubernetes HPA walkthrough. Each request makes a cpu-app
+# pod do a burst of maths, so the pods' CPU use climbs and the HPA adds replicas.
+#
+# Start: kubectl apply -f load.yaml
+# Stop:  kubectl delete -f load.yaml   (do not forget: while it runs, it keeps your laptop's CPU busy)
+#
+# The shell is the container's main process (PID 1). Such a process ignores the stop signal (SIGTERM)
+# unless it handles it, so `trap 'exit 0' TERM` lets the pod stop within a second instead of being
+# killed after the default 30-second grace period.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load
+  labels:
+    app: load
+spec:
+  containers:
+    - name: load
+      image: busybox:1.37
+      command: ["sh", "-c"]
+      args:
+        - |
+          trap 'exit 0' TERM
+          while sleep 0.01; do
+            wget -q -O- http://cpu-app > /dev/null
+          done
+      resources:
+        requests:
+          cpu: 50m
+          memory: 16Mi
+        limits:
+          memory: 32Mi

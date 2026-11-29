@@ -1,0 +1,33 @@
+# Pod for lesson 20, Debug CrashLoopBackOff and Pending Pods, Hands-On.
+# It fails on purpose: the app needs the setting GREETING, which is not set, so the
+# container prints an error and exits with code 1. The kubelet restarts it, waiting
+# longer each time (10 s, 20 s, 40 s ... up to 5 minutes), and STATUS shows CrashLoopBackOff.
+# Apply:   kubectl apply -f crashloop.yaml
+# Read:    kubectl logs crashloop --previous
+# Inspect: kubectl describe pod crashloop
+# Fix:     remove the "# " in front of the three env lines at the bottom, then
+#          kubectl delete -f crashloop.yaml and kubectl apply -f crashloop.yaml
+# Remove:  kubectl delete -f crashloop.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: crashloop
+spec:
+  containers:
+    - name: app
+      image: busybox:1.36
+      command:
+        - sh
+        - -c
+        - |
+          echo "app starting"
+          if [ -z "$GREETING" ]; then
+            echo "error: required setting GREETING is not set"
+            exit 1
+          fi
+          echo "GREETING is $GREETING, app running"
+          trap 'exit 0' TERM
+          while true; do sleep 1; done
+      # env:
+      #   - name: GREETING
+      #     value: namaste

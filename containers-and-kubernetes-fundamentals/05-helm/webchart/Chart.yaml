@@ -1,0 +1,11 @@
+# Chart.yaml: the description of the webchart package, for lesson 21,
+# Helm Basics: Package Kubernetes Apps, Hands-On.
+# apiVersion v2 is the chart format for Helm 3 and later (Helm 4 reads it too).
+# name and version are required; version is the chart's own version (SemVer).
+# appVersion is informational: the version of the app inside (nginx 1.27).
+apiVersion: v2
+name: webchart
+description: The nginx web app from the course labs, packaged as a Helm chart
+type: application
+version: 0.1.0
+appVersion: "1.27"

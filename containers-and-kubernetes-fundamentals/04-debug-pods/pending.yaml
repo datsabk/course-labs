@@ -1,0 +1,21 @@
+# Pod for lesson 20, Debug CrashLoopBackOff and Pending Pods, Hands-On.
+# It fails on purpose: it requests 100 CPU cores, more than any laptop node offers.
+# The scheduler places pods by their requests, so no node fits, the pod stays Pending,
+# and its events show FailedScheduling with "Insufficient cpu".
+# Apply:   kubectl apply -f pending.yaml
+# Inspect: kubectl describe pod pending
+# Fix:     change cpu: "100" to cpu: 100m (a tenth of a core), then
+#          kubectl delete -f pending.yaml and kubectl apply -f pending.yaml
+# Remove:  kubectl delete -f pending.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pending
+spec:
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: ["sh", "-c", "trap 'exit 0' TERM; while true; do sleep 1; done"]
+      resources:
+        requests:
+          cpu: "100"   # 100 cores; kubectl apply cannot change an existing pod's requests, so delete and apply to fix

@@ -1,0 +1,16 @@
+# Service for lesson 18, Deploy Your First App to Kubernetes, Hands-On.
+# A ClusterIP Service named web: port 80 on the Service goes to port 80
+# of every ready pod labelled app: web (the pods from deployment.yaml).
+# ClusterIP works only inside the cluster; from your laptop use:
+#   kubectl port-forward svc/web 8080:80
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  type: ClusterIP
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 80
