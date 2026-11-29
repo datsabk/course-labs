@@ -1,0 +1,15 @@
+# Dashboard provisioning for the 03-grafana lab (lesson 9).
+# A provider tells Grafana where to find dashboard JSON files. This one loads every .json file in
+# /etc/grafana/dashboards, which docker-compose.yml mounts from the lab's dashboards folder.
+apiVersion: 1
+
+providers:
+  - name: shop-dashboards
+    orgId: 1
+    folder: ''                  # show the dashboards at the top level of Dashboards, not in a folder
+    type: file
+    disableDeletion: true       # the UI cannot delete a dashboard that comes from a file
+    updateIntervalSeconds: 10   # how often Grafana checks the folder for changed files
+    allowUiUpdates: false       # saving in the UI shows "Cannot save provisioned dashboard": edit the file
+    options:
+      path: /etc/grafana/dashboards

@@ -1,0 +1,45 @@
+# Alerting rules of the 08-capstone-broken-app lab (lesson 21). prometheus.yml loads this file under rule_files.
+# Check it:  docker compose exec prometheus promtool check rules /etc/prometheus/rules.yml
+# Load an edit:  curl -X POST localhost:9090/-/reload
+# The two checkout rules watch the customers' complaint, "checkout feels slow and sometimes fails". check-fix.sh
+# tests the same two limits (5% of checkouts failing, a p95 of 0.4 s) on checkouts it sends itself.
+# Every rule has severity: page, so Alertmanager's route from lesson 8 sends it to the pager receiver (the webhook).
+
+groups:
+  - name: shop-demo-alerts
+    rules:
+      - alert: ShopDemoDown
+        # up is 0 when the last scrape of the target failed (lesson 7).
+        expr: up{job="shop-demo"} == 0
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "shop-demo is down"
+          description: "Prometheus could not scrape {{ $labels.instance }} for more than 1 minute."
+
+      - alert: CheckoutErrorsHigh
+        # The share of checkouts that returned a 5xx status over the last 5 minutes (lesson 6's error ratio).
+        expr: |
+          sum(rate(http_requests_total{job="shop-demo", route="/checkout", status=~"5.."}[5m]))
+            / sum(rate(http_requests_total{job="shop-demo", route="/checkout"}[5m]))
+            > 0.05
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "More than 5% of checkouts fail"
+          description: "{{ $value | humanizePercentage }} of checkouts returned a 5xx status over the last 5 minutes."
+
+      - alert: CheckoutLatencyHigh
+        # The estimated 95th percentile of checkout durations over the last 5 minutes (lesson 6's p95).
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{job="shop-demo", route="/checkout"}[5m])))
+            > 0.4
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "Checkout p95 latency is above 0.4 s"
+          description: "Checkout p95 latency is {{ $value | humanizeDuration }} over the last 5 minutes."

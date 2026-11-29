@@ -1,0 +1,129 @@
+# 05-elk: the lab of the course's ELK section (lessons 16 to 18).
+# Six services on one network:
+#   shop-demo      the shop from 01-lab-setup; it appends one JSON line per request to a log file in the shop-logs volume
+#   loadgen        pretend shoppers, about 5 requests per second
+#   filebeat       tails that log file and sends each new line to Logstash on port 5044
+#   logstash       parses each line (./logstash/pipeline/shop-logs.conf) and writes it to a daily shop-logs-* index
+#   elasticsearch  one node that stores and indexes the log documents; REST API on port 9200
+#   kibana         the web UI to search and chart the logs, on port 5601
+# Start: docker compose up -d   Check: curl -s localhost:9200, then http://localhost:5601   Stop: docker compose down
+# Elasticsearch, Logstash and Kibana need memory: give Docker 6 to 8 GB and stop the other labs first.
+# Every published port listens on 127.0.0.1 only. Security is turned off: never run a real system like this.
+
+services:
+  shop-demo:
+    image: python:3.12.8-slim
+    command: ["python", "/app/app.py"]
+    environment:
+      PORT: "8000"
+      LOG_FILE: /var/log/shop-demo/shop-demo.log   # the JSON lines also go to this file, which Filebeat reads
+      PYTHONUNBUFFERED: "1"
+      SLOW_CHECKOUT_RATE: "0.05"   # share of checkouts that take about 1 second
+      CHECKOUT_ERROR_RATE: "0.03"  # share of checkouts that fail with HTTP 500
+    volumes:
+      - ../01-lab-setup/shop-demo:/app:ro   # the app's code, read-only, from the base lab
+      - shop-logs:/var/log/shop-demo        # the log file, shared with filebeat
+    ports:
+      - "127.0.0.1:8000:8000"               # localhost only: http://localhost:8000
+    networks:
+      - obs-lab
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  loadgen:
+    image: python:3.12.8-slim
+    command: ["python", "/loadgen/loadgen.py"]
+    environment:
+      TARGET: http://shop-demo:8000
+      RATE: "5"                       # requests per second
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ../01-lab-setup/loadgen:/loadgen:ro
+    networks:
+      - obs-lab
+    depends_on:
+      shop-demo:
+        condition: service_healthy
+    restart: unless-stopped
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.7
+    # single-node: the node never looks for other nodes, so it stays in development mode, where failed start-up
+    # checks (such as vm.max_map_count on Linux) are only warnings. LAB ONLY settings: never do this in production.
+    # In production, keep security on and let Elasticsearch size its heap from the container's memory.
+    environment:
+      node.name: es01
+      cluster.name: obs-lab
+      discovery.type: single-node       # one node that elects itself
+      xpack.security.enabled: "false"   # LAB ONLY: no passwords, no TLS
+      ES_JAVA_OPTS: "-Xms1g -Xmx1g"     # LAB ONLY: a fixed 1 GB heap
+      # LAB ONLY: keep creating indices even when the disk Docker uses is over 90% full. Never in production.
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data   # the indices survive docker compose down; down -v deletes them
+    ports:
+      - "127.0.0.1:9200:9200"           # localhost only
+    networks:
+      - obs-lab
+    healthcheck:
+      # healthy once the cluster is at least yellow (every primary shard assigned)
+      test: ["CMD", "curl", "-sf", "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=1s"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    restart: unless-stopped
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:9.5.7
+    environment:
+      LS_JAVA_OPTS: "-Xms512m -Xmx512m"  # half the default 1 GB heap, enough for this lab's few lines per second
+    volumes:
+      - ./logstash/pipeline:/usr/share/logstash/pipeline:ro   # replaces the image's example pipeline
+    networks:
+      - obs-lab                          # the beats input listens on port 5044 inside obs-lab only
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    restart: unless-stopped
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:9.5.7
+    # -e logs to the console (docker compose logs filebeat). --strict.perms=false skips the check that filebeat.yml
+    # is owned by the container's user, which a file mounted from your laptop usually is not.
+    command: ["filebeat", "-e", "--strict.perms=false"]
+    volumes:
+      - ./filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - shop-logs:/var/log/shop-demo:ro      # shop-demo's log file, read-only
+      - filebeat-data:/usr/share/filebeat/data   # the registry: how far Filebeat has read each file
+    networks:
+      - obs-lab
+    depends_on:
+      - logstash
+    restart: unless-stopped
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.5.7
+    environment:
+      ELASTICSEARCH_HOSTS: '["http://elasticsearch:9200"]'
+    ports:
+      - "127.0.0.1:5601:5601"            # localhost only: http://localhost:5601
+    networks:
+      - obs-lab
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  obs-lab: {}
+
+volumes:
+  shop-logs: {}
+  es-data: {}
+  filebeat-data: {}

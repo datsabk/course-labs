@@ -1,0 +1,51 @@
+# 01-lab-setup: the base lab of the Open-Source Observability Stack course.
+# Two containers on one network: shop-demo (a small web shop API) and loadgen (fake customers).
+# Start: docker compose up -d   Check: docker compose ps   Stop: docker compose down
+# Both services use the plain Python image and run a script from this folder, so there is nothing to build.
+
+services:
+  shop-demo:
+    image: python:3.12.8-slim
+    command: ["python", "/app/app.py"]
+    environment:
+      PORT: "8000"
+      LOG_FILE: /var/log/shop-demo/shop-demo.log
+      PYTHONUNBUFFERED: "1"
+      SLOW_CHECKOUT_RATE: "0.05"   # share of checkouts that take about 1 second
+      CHECKOUT_ERROR_RATE: "0.03"  # share of checkouts that fail with HTTP 500
+    volumes:
+      - ./shop-demo:/app:ro                 # the app's code, read-only
+      - shop-logs:/var/log/shop-demo        # the JSON log file, kept in a named volume
+    ports:
+      - "127.0.0.1:8000:8000"               # localhost only: http://localhost:8000
+    networks:
+      - obs-lab
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  loadgen:
+    image: python:3.12.8-slim
+    command: ["python", "/loadgen/loadgen.py"]
+    environment:
+      TARGET: http://shop-demo:8000   # the service name works as a host name inside the obs-lab network
+      RATE: "5"                       # requests per second
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./loadgen:/loadgen:ro
+    networks:
+      - obs-lab
+    depends_on:
+      shop-demo:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  obs-lab: {}
+
+volumes:
+  shop-logs: {}

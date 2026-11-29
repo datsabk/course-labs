@@ -1,0 +1,13 @@
+# Filebeat for the 05-elk lab: read shop-demo's JSON log file and send every new line to Logstash.
+# Filebeat does not parse the JSON here: each line travels as plain text in the "message" field, and the
+# Logstash pipeline (logstash/pipeline/shop-logs.conf) turns it into fields.
+
+filebeat.inputs:
+  - type: filestream
+    id: shop-demo-log              # every filestream input needs its own unique id: Filebeat tracks file state by it
+    paths:
+      - /var/log/shop-demo/*.log   # the shop-logs volume, mounted read-only (see docker-compose.yml)
+
+# Only one output may be defined. This one sends to the beats input of Logstash, inside the obs-lab network.
+output.logstash:
+  hosts: ["logstash:5044"]

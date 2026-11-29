@@ -1,0 +1,45 @@
+# Alertmanager configuration for the 02-prometheus-alertmanager lab (lesson 8).
+# Check it:  docker compose exec alertmanager amtool check-config /etc/alertmanager/alertmanager.yml
+# Apply an edit without a restart:  curl -X POST localhost:9093/-/reload
+#
+# Three parts: the route tree picks a receiver for each alert, receivers say how to deliver,
+# and inhibit rules mute some alerts while others fire.
+
+route:
+  # The root route. Every alert enters here, so it has no matchers; alerts that match no child route
+  # are sent to this receiver. Child routes inherit group_by and the three timers below.
+  receiver: default
+  group_by: [alertname, job]   # alerts with the same alertname and job share one group and one message
+  group_wait: 30s              # after a new group's first alert, wait this long for others (default 30s)
+  group_interval: 1m           # then wait this long before a message about changes in the group (default 5m)
+  repeat_interval: 10m         # resend a still-firing, unchanged group after this long (default 4h)
+  # The lab shortens group_interval and repeat_interval so you see results within minutes.
+  routes:
+    # Children are tried in order; the first match wins (add continue: true to keep looking).
+    - matchers:
+        - severity="page"
+      receiver: pager
+    - matchers:
+        - severity="ticket"
+      receiver: email
+
+receivers:
+  # All three send to the lab's webhook container, which prints every notification it gets.
+  # In production, pager would use pagerduty_configs (or similar) and email would use email_configs.
+  - name: default
+    webhook_configs:
+      - url: http://webhook:5001/
+  - name: pager
+    webhook_configs:
+      - url: http://webhook:5001/
+  - name: email
+    webhook_configs:
+      - url: http://webhook:5001/
+
+inhibit_rules:
+  # While a severity="page" alert fires, mute severity="ticket" alerts that have the same job label.
+  - source_matchers:
+      - severity="page"
+    target_matchers:
+      - severity="ticket"
+    equal: [job]

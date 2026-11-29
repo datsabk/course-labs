@@ -1,0 +1,14 @@
+# Dashboard provisioning for the 06-correlate-signals lab: loads every .json file in /etc/grafana/dashboards,
+# which docker-compose.yml mounts from the lab's dashboards folder.
+apiVersion: 1
+
+providers:
+  - name: correlate-dashboards
+    orgId: 1
+    folder: ''                  # show the dashboard at the top level of Dashboards
+    type: file
+    disableDeletion: true
+    updateIntervalSeconds: 30   # above 10, Grafana polls the folder, which works through every Docker bind mount
+    allowUiUpdates: false       # the file is the source of truth: edit dashboards/shop-correlate.json instead
+    options:
+      path: /etc/grafana/dashboards

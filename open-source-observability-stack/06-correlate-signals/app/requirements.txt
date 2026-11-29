@@ -1,0 +1,10 @@
+# Packages of shop-demo-otel in the 06-correlate-signals lab, each pinned to one version. The Dockerfile installs them.
+# The first six are exactly lesson 14's (../04-otel-collector-jaeger/app/requirements.txt), because the app's code
+# comes from there. prometheus-client adds the /metrics endpoint with exemplars (shop_metrics.py).
+flask==3.1.3
+opentelemetry-api==1.45.2
+opentelemetry-sdk==1.45.2
+opentelemetry-exporter-otlp-proto-grpc==1.45.2
+opentelemetry-instrumentation-flask==0.66b2
+opentelemetry-instrumentation-sqlite3==0.66b2
+prometheus-client==0.26.0

@@ -1,0 +1,42 @@
+# The lab's OpenTelemetry Collector configuration (lesson 12).
+# Read it in this order: extensions (side features), receivers (what comes in), processors (what changes on the way),
+# exporters (where it goes), then service, which switches the parts on and wires them into pipelines.
+#
+# Lesson 13 (OTel Collector Pipelines) has you edit this file: it adds the memory_limiter, resource and attributes
+# processors, the debug exporter (next to Jaeger in the traces pipeline) and a metrics pipeline. The finished file is
+# config.finished.yaml in this folder. The Collector reads its config only when it starts, so after every edit run:
+#   docker compose restart otel-collector
+#
+# Every endpoint says 0.0.0.0 on purpose. Recent Collector versions listen on localhost by default, and inside a
+# container localhost is the container itself, so neither other containers nor Docker's published ports could reach
+# it. docker-compose.yml still publishes the ports on 127.0.0.1 only, so only your own machine can connect.
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133      # GET / answers {"status":"Server available",...} once the pipelines are running
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317   # OTLP over gRPC
+      http:
+        endpoint: 0.0.0.0:4318   # OTLP over HTTP, for example POST /v1/traces
+
+processors:
+  batch: {}                      # groups spans into batches before export (defaults: 8192 spans or 200 ms)
+
+exporters:
+  otlp_grpc/jaeger:              # the otlp_grpc exporter, given the name "jaeger"; older configs call this type "otlp"
+    endpoint: jaeger:4317        # Jaeger's own OTLP gRPC port, reached by its service name on the obs-lab network
+    tls:
+      insecure: true             # plain gRPC inside the lab network; use TLS between real machines
+    # retry_on_failure and sending_queue are on by default: a failed batch waits in a queue and is sent again
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp_grpc/jaeger]

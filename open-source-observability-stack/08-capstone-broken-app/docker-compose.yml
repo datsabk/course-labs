@@ -1,0 +1,228 @@
+# 08-capstone-broken-app: the lab of lesson 21, Capstone: Debug a Broken App with Open-Source Tools.
+# shop-demo 1.1.0 has just been deployed with faults already in it, and every tool of the course watches it:
+#   shop-demo       the new release (./shop-demo): spans, metrics on port 9464, JSON logs and CPU profiles
+#   loadgen         pretend shoppers, about 5 requests per second, without /report (code from ../01-lab-setup)
+#   prometheus      scrapes shop-demo and node-exporter, evaluates ./prometheus/rules.yml, sends alerts on
+#   alertmanager    lesson 8's routes (config from ../02-prometheus-alertmanager), delivered to the webhook
+#   webhook         prints each notification (code from ../02-prometheus-alertmanager/webhook)
+#   node-exporter   host CPU and memory for the resource panels of lesson 10's improved dashboard
+#   otel-collector  lesson 19's traces pipeline (config from ../06-correlate-signals) to Jaeger
+#   jaeger          stores traces in memory; UI on port 16686
+#   filebeat, logstash, elasticsearch   lesson 17's log pipeline (configs from ../05-elk) into shop-logs-* indices
+#   pyroscope       stores the CPU profiles; UI on port 4040
+#   grafana         lesson 10's Shop Overview dashboards (from ../03-grafana) and four data sources, on port 3000
+# Start: docker compose up -d   Check: docker compose ps, then http://localhost:9093 and http://localhost:3000
+# Stop:  docker compose down    (down -v also deletes the stored metrics, log indices, silences and Grafana's database)
+# Give Docker 6 to 8 GB of memory and stop the other labs first. Every published port listens on 127.0.0.1 only.
+# Elasticsearch security is off and the logins are dummies: never run a real system like this.
+
+services:
+  shop-demo:
+    build: ./shop-demo                 # shop-demo/Dockerfile: python:3.12.8-slim plus the pinned packages, no code
+    environment:
+      PORT: "8000"
+      METRICS_PORT: "9464"             # Prometheus scrapes this port inside obs-lab
+      LOG_FILE: /var/log/shop-demo/shop-demo.log   # a copy of every JSON log line, in the shop-logs volume
+      PYTHONUNBUFFERED: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317   # the Collector's OTLP gRPC port; http:// = no TLS
+      OTEL_PYTHON_FLASK_EXCLUDED_URLS: "health"                  # no spans for the health check below
+      PYROSCOPE_SERVER_ADDRESS: http://pyroscope:4040            # the Pyroscope server inside obs-lab
+      PAYMENT_TIMEOUT_MS: "150"        # new in 1.1.0: how long the shop waits for the payment provider, in ms
+    volumes:
+      - ./shop-demo:/app:ro            # app.py and telemetry.py, read-only: after an edit, docker compose restart shop-demo
+      - shop-logs:/var/log/shop-demo   # the log file, shared with filebeat
+    ports:
+      - "127.0.0.1:8000:8000"          # the shop: curl -s localhost:8000/products
+    networks:
+      - obs-lab
+    depends_on:
+      - otel-collector
+      - pyroscope
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 20s                # the shop builds its coupon list before it starts serving
+    restart: unless-stopped
+
+  loadgen:
+    image: python:3.12.8-slim
+    command: ["python", "/loadgen/loadgen.py"]
+    environment:
+      TARGET: http://shop-demo:8000
+      RATE: "5"                        # requests per second; loadgen waits for each answer, so slow replies lower it
+      SKIP_PATHS: /report              # as in 07-pyroscope: only the shop's own work in the profiles
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ../01-lab-setup/loadgen:/loadgen:ro
+    networks:
+      - obs-lab
+    depends_on:
+      shop-demo:
+        condition: service_healthy
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle         # allows: curl -X POST localhost:9090/-/reload
+    volumes:
+      - ./prometheus:/etc/prometheus:ro   # prometheus.yml and rules.yml
+      - prometheus-data:/prometheus       # the samples survive docker compose down; down -v deletes them
+    ports:
+      - "127.0.0.1:9090:9090"             # http://localhost:9090 (Alerts page: /alerts)
+    networks:
+      - obs-lab
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.external-url=http://localhost:9093
+      - --cluster.listen-address=      # one Alertmanager only: no high-availability clustering
+    volumes:
+      - ../02-prometheus-alertmanager/alertmanager:/etc/alertmanager:ro   # lesson 8's route tree, unchanged
+      - alertmanager-data:/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"          # http://localhost:9093
+    networks:
+      - obs-lab
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9093/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  webhook:
+    # Prints the JSON of every notification: docker compose logs webhook. Port 5001 inside obs-lab only.
+    image: python:3.12.8-slim
+    command: ["python", "/webhook/webhook.py"]
+    environment:
+      PORT: "5001"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ../02-prometheus-alertmanager/webhook:/webhook:ro
+    networks:
+      - obs-lab
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter:v1.13.1  # port 9100 inside obs-lab only: Prometheus scrapes it, nothing is published
+    networks:
+      - obs-lab
+    restart: unless-stopped
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    volumes:
+      - ../06-correlate-signals/otel-collector:/etc/otelcol-contrib:ro   # OTLP in, Jaeger out
+    networks:
+      - obs-lab                        # OTLP on port 4317 inside obs-lab only
+    depends_on:
+      - jaeger
+    restart: unless-stopped
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0 # all-in-one with its built-in config: traces in memory
+    ports:
+      - "127.0.0.1:16686:16686"        # Jaeger UI: http://localhost:16686
+    networks:
+      - obs-lab
+    restart: unless-stopped
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.7
+    environment:                       # the same LAB ONLY settings as 05-elk: never do this in production
+      node.name: es01
+      cluster.name: obs-lab
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms1g -Xmx1g"
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    ports:
+      - "127.0.0.1:9200:9200"          # curl -s 'localhost:9200/_cat/indices/shop-logs-*?v'
+    networks:
+      - obs-lab
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=1s"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    restart: unless-stopped
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:9.5.7
+    environment:
+      LS_JAVA_OPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - ../05-elk/logstash/pipeline:/usr/share/logstash/pipeline:ro   # lesson 17's pipeline, unchanged
+    networks:
+      - obs-lab                        # the beats input listens on port 5044 inside obs-lab only
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    restart: unless-stopped
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:9.5.7
+    command: ["filebeat", "-e", "--strict.perms=false"]
+    volumes:
+      - ../05-elk/filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro   # lesson 17's config, unchanged
+      - shop-logs:/var/log/shop-demo:ro
+      - filebeat-data:/usr/share/filebeat/data
+    networks:
+      - obs-lab
+    depends_on:
+      - logstash
+    restart: unless-stopped
+
+  pyroscope:
+    image: grafana/pyroscope:2.4.4     # profiles kept inside the container: any docker compose down empties it
+    ports:
+      - "127.0.0.1:4040:4040"          # UI and API: http://localhost:4040
+    networks:
+      - obs-lab
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    volumes:
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro      # the four data sources
+      - ../03-grafana/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro   # lesson 9's provider
+      - ../03-grafana/dashboards:/etc/grafana/dashboards:ro   # Shop Overview and Shop Overview (improved)
+      - grafana-data:/var/lib/grafana                          # Grafana's own database: down -v deletes it
+    ports:
+      - "127.0.0.1:3000:3000"          # http://localhost:3000 (dummy login admin / admin)
+    networks:
+      - obs-lab
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  obs-lab: {}
+
+volumes:
+  shop-logs: {}
+  es-data: {}
+  filebeat-data: {}
+  prometheus-data: {}
+  alertmanager-data: {}
+  grafana-data: {}

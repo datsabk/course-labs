@@ -1,0 +1,68 @@
+# 04-otel-collector-jaeger: the lab of the course's OpenTelemetry Collector and Jaeger section (lessons 12 to 15).
+# Lesson 12 starts two services:
+#   otel-collector  the OpenTelemetry Collector (contrib distribution), configured by ./otel-collector/config.yaml
+#   jaeger          Jaeger v2 all-in-one: receives traces over OTLP, keeps them in memory, serves the UI on port 16686
+# Start: docker compose up -d   Check: curl -s localhost:13133, then http://localhost:16686
+# Stop:  docker compose down
+# Lesson 14 adds a third service in the "app" profile, so the commands above still start and stop only those two:
+#   shop-demo-otel  shop-demo with OpenTelemetry tracing, built from ./app, on port 8001
+# Start it by name: docker compose up -d --build shop-demo-otel   Check: curl -s localhost:8001/checkout
+# Stop everything, including it: docker compose --profile app down
+# Every published port listens on 127.0.0.1 only. Stop the other labs first (docker compose down in their folders).
+
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    # The image runs /otelcol-contrib --config /etc/otelcol-contrib/config.yaml, so mounting this lab's folder over
+    # /etc/otelcol-contrib is enough. The image has no shell, so there is no health check here: use curl on port 13133.
+    volumes:
+      - ./otel-collector:/etc/otelcol-contrib:ro
+    ports:
+      - "127.0.0.1:4317:4317"     # OTLP over gRPC
+      - "127.0.0.1:4318:4318"     # OTLP over HTTP
+      - "127.0.0.1:13133:13133"   # health_check extension: curl -s localhost:13133
+    networks:
+      - obs-lab
+    depends_on:
+      - jaeger
+    restart: unless-stopped
+
+  jaeger:
+    # Jaeger v2 is built on the Collector too. With no config file it uses its built-in all-in-one setup: OTLP on
+    # ports 4317 and 4318 inside the lab network, in-memory storage (traces are gone after a restart) and the UI.
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "127.0.0.1:16686:16686"   # Jaeger UI: http://localhost:16686
+    networks:
+      - obs-lab
+    restart: unless-stopped
+
+  shop-demo-otel:
+    # Lesson 14: the instrumented shop. "profiles" keeps it out of a plain docker compose up -d or down; naming the
+    # service on the command line starts it anyway, together with the otel-collector it depends on.
+    profiles: ["app"]
+    build: ./app                  # app/Dockerfile: python:3.12.8-slim plus the pinned packages in requirements.txt
+    environment:
+      PORT: "8001"
+      PYTHONUNBUFFERED: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317   # the Collector's OTLP gRPC port; http:// = no TLS
+      OTEL_PYTHON_FLASK_EXCLUDED_URLS: "health"                  # no spans for the health check below
+      SLOW_CHECKOUT_RATE: "0.05"                                 # share of checkouts that take about 1 second
+      CHECKOUT_ERROR_RATE: ${CHECKOUT_ERROR_RATE:-0.03}          # share that fail with HTTP 500; override with
+                                                                 # CHECKOUT_ERROR_RATE=0.5 docker compose up -d shop-demo-otel
+    ports:
+      - "127.0.0.1:8001:8001"     # localhost only: http://localhost:8001
+    networks:
+      - obs-lab
+    depends_on:
+      - otel-collector
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+networks:
+  obs-lab: {}

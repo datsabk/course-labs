@@ -1,0 +1,180 @@
+# 06-correlate-signals: the lab of lesson 19, Correlate Metrics, Logs and Traces in One Workflow.
+# One traced app, the three stores its signals go to, and Grafana in front of all three:
+#   shop-demo-otel  lesson 14's traced shop (code from ../04-otel-collector-jaeger/app) plus Prometheus metrics with
+#                   trace_id exemplars (./app/shop_metrics.py); it also copies each JSON log line to a file
+#   loadgen         pretend shoppers, about 5 requests per second (code from ../01-lab-setup/loadgen)
+#   otel-collector  receives the app's spans over OTLP and exports them to Jaeger
+#   jaeger          stores traces in memory; UI and query API on port 16686
+#   prometheus      scrapes the app's metrics every 15 seconds and keeps their exemplars
+#   filebeat, logstash, elasticsearch   lesson 17's log pipeline (configs from ../05-elk) into shop-logs-* indices
+#   grafana         Prometheus, Jaeger and Elasticsearch as data sources, linked by trace_id, on port 3000
+# Start: docker compose up -d   Check: docker compose ps, then http://localhost:3000 (admin / admin)
+# Stop:  docker compose down    (down -v also deletes the stored metrics, the log indices and Grafana's database)
+# Elasticsearch and Logstash need memory: give Docker 6 to 8 GB and stop the other labs first.
+# Every published port listens on 127.0.0.1 only. Elasticsearch security is off: never run a real system like this.
+
+services:
+  shop-demo-otel:
+    build: ./app                       # app/Dockerfile: python:3.12.8-slim plus the pinned packages, no code
+    command: ["python", "/signals/shop_metrics.py"]
+    environment:
+      PORT: "8001"
+      METRICS_PORT: "9464"             # Prometheus scrapes this port, not 8001
+      PYTHONPATH: /shop                # lets shop_metrics.py import lesson 14's app.py and telemetry.py
+      PYTHONUNBUFFERED: "1"
+      LOG_FILE: /var/log/shop-demo/shop-demo.log   # a copy of every JSON log line, in the shop-logs volume
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317   # the Collector's OTLP gRPC port; http:// = no TLS
+      OTEL_PYTHON_FLASK_EXCLUDED_URLS: "health"                  # no spans for the health check below
+      # Shares of checkouts that take about 1 second, and that fail with HTTP 500. Override for one run with
+      # SLOW_CHECKOUT_RATE=0.5 docker compose up -d shop-demo-otel   (lesson 19's latency spike)
+      SLOW_CHECKOUT_RATE: "${SLOW_CHECKOUT_RATE:-0.05}"
+      CHECKOUT_ERROR_RATE: "${CHECKOUT_ERROR_RATE:-0.03}"
+    volumes:
+      - ../04-otel-collector-jaeger/app:/shop:ro   # lesson 14's app, read-only: one copy of its code
+      - ./app:/signals:ro                          # shop_metrics.py
+      - shop-logs:/var/log/shop-demo               # the log file, shared with filebeat
+    ports:
+      - "127.0.0.1:8001:8001"          # the shop: curl -s localhost:8001/checkout
+      - "127.0.0.1:9464:9464"          # its metrics: curl -s localhost:9464/metrics
+    networks:
+      - obs-lab
+    depends_on:
+      - otel-collector
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  loadgen:
+    image: python:3.12.8-slim
+    command: ["python", "/loadgen/loadgen.py"]
+    environment:
+      TARGET: http://shop-demo-otel:8001
+      RATE: "5"                        # requests per second
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ../01-lab-setup/loadgen:/loadgen:ro
+    networks:
+      - obs-lab
+    depends_on:
+      shop-demo-otel:
+        condition: service_healthy
+    restart: unless-stopped
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    volumes:
+      - ./otel-collector:/etc/otelcol-contrib:ro   # the image reads /etc/otelcol-contrib/config.yaml
+    networks:
+      - obs-lab                        # OTLP on port 4317 inside obs-lab only: nothing is published
+    depends_on:
+      - jaeger
+    restart: unless-stopped
+
+  jaeger:
+    # Jaeger v2 all-in-one with its built-in config: OTLP in, traces in memory (gone after a restart), UI and API.
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "127.0.0.1:16686:16686"        # Jaeger UI: http://localhost:16686 (Grafana uses the same port)
+    networks:
+      - obs-lab
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle                         # allows: curl -X POST localhost:9090/-/reload
+      - --enable-feature=exemplar-storage              # keep the scraped exemplars (off by default)
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus      # the samples survive docker compose down; down -v deletes them
+    ports:
+      - "127.0.0.1:9090:9090"            # http://localhost:9090
+    networks:
+      - obs-lab
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.7
+    environment:                       # the same LAB ONLY settings as 05-elk: never do this in production
+      node.name: es01
+      cluster.name: obs-lab
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms1g -Xmx1g"
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    ports:
+      - "127.0.0.1:9200:9200"            # curl -s localhost:9200
+    networks:
+      - obs-lab
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=1s"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    restart: unless-stopped
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:9.5.7
+    environment:
+      LS_JAVA_OPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - ../05-elk/logstash/pipeline:/usr/share/logstash/pipeline:ro   # lesson 17's pipeline, unchanged
+    networks:
+      - obs-lab                          # the beats input listens on port 5044 inside obs-lab only
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    restart: unless-stopped
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:9.5.7
+    command: ["filebeat", "-e", "--strict.perms=false"]
+    volumes:
+      - ../05-elk/filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro   # lesson 17's config, unchanged
+      - shop-logs:/var/log/shop-demo:ro
+      - filebeat-data:/usr/share/filebeat/data
+    networks:
+      - obs-lab
+    depends_on:
+      - logstash
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro   # the three data sources and the dashboard provider
+      - ./dashboards:/etc/grafana/dashboards:ro               # dashboards/shop-correlate.json
+      - grafana-data:/var/lib/grafana                         # Grafana's own database: down -v deletes it
+    ports:
+      - "127.0.0.1:3000:3000"            # http://localhost:3000 (dummy login admin / admin)
+    networks:
+      - obs-lab
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  obs-lab: {}
+
+volumes:
+  shop-logs: {}
+  es-data: {}
+  filebeat-data: {}
+  prometheus-data: {}
+  grafana-data: {}

@@ -1,0 +1,10 @@
+# Packages of shop-demo 1.1.0 in the 08-capstone-broken-app lab, each pinned to one version. The Dockerfile installs
+# them. They are the pins of the earlier labs: Flask and OpenTelemetry from 04-otel-collector-jaeger (the sets
+# 1.45.2 and 0.66b2 go together), prometheus-client from 06-correlate-signals and pyroscope-io from 07-pyroscope.
+flask==3.1.3
+opentelemetry-api==1.45.2
+opentelemetry-sdk==1.45.2
+opentelemetry-exporter-otlp-proto-grpc==1.45.2
+opentelemetry-instrumentation-flask==0.66b2
+prometheus-client==0.26.0
+pyroscope-io==1.4.0

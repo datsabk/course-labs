@@ -1,0 +1,38 @@
+# Recording and alerting rules for the 02-prometheus-alertmanager lab (lesson 7).
+# Prometheus loads this file only after you list it under rule_files in prometheus.yml:
+#
+#   rule_files:
+#     - rules.yml
+#
+# A relative path is read from the folder of prometheus.yml, so this is /etc/prometheus/rules.yml in the container.
+# Check it:  docker compose exec prometheus promtool check rules /etc/prometheus/rules.yml
+# Load it:   curl -X POST localhost:9090/-/reload
+# Every group runs every evaluation_interval (15s in this lab), unless the group sets its own interval.
+
+groups:
+  # Recording rules: run a query on a schedule and store the answer as a new series.
+  # Names follow level:metric:operations; the colons mark a series that was computed, not scraped.
+  - name: shop-demo-recording
+    rules:
+      # Requests per second for each job, over the last 5 minutes. _total is dropped from the name after rate().
+      - record: job:http_requests:rate5m
+        expr: sum by (job) (rate(http_requests_total[5m]))
+
+      # Per-second bucket counts for each job and le, ready for histogram_quantile():
+      #   histogram_quantile(0.95, job_le:http_request_duration_seconds_bucket:rate5m)
+      - record: job_le:http_request_duration_seconds_bucket:rate5m
+        expr: sum by (job, le) (rate(http_request_duration_seconds_bucket[5m]))
+
+  # Alerting rules: Prometheus checks the condition every round and tracks each alert as pending or firing.
+  - name: shop-demo-alerts
+    rules:
+      - alert: ShopDemoDown
+        # up is 0 when the last scrape of the target failed.
+        expr: up{job="shop-demo"} == 0
+        # The condition must stay true for 1 minute (pending) before the alert fires.
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "shop-demo is down"
+          description: "Prometheus could not scrape {{ $labels.instance }} for more than 1 minute."

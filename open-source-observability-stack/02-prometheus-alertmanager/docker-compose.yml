@@ -1,0 +1,126 @@
+# 02-prometheus-alertmanager: the lab of the course's Prometheus and Alertmanager section.
+# It starts shop-demo, loadgen, a node exporter, a Prometheus server that scrapes shop-demo every 15 seconds,
+# an Alertmanager and a webhook receiver that prints every notification Alertmanager sends.
+# Prometheus only scrapes node-exporter once you add its job to prometheus/prometheus.yml (lesson 4), and only
+# sends alerts to Alertmanager once you add the alerting block there (lesson 8).
+# Start: docker compose up -d   Check: docker compose ps, then http://localhost:9090/targets   Stop: docker compose down
+# shop-demo and loadgen run the same code as 01-lab-setup, mounted read-only from that folder, so there is one
+# copy of the app. Stop the 01-lab-setup lab first: both labs publish port 8000.
+
+services:
+  shop-demo:
+    image: python:3.12.8-slim
+    container_name: shop-demo   # a fixed name, so lessons 7 and 8 can stop it with: docker stop shop-demo
+    command: ["python", "/app/app.py"]
+    environment:
+      PORT: "8000"
+      PYTHONUNBUFFERED: "1"
+      SLOW_CHECKOUT_RATE: "0.05"   # share of checkouts that take about 1 second
+      CHECKOUT_ERROR_RATE: "0.03"  # share of checkouts that fail with HTTP 500
+    volumes:
+      - ../01-lab-setup/shop-demo:/app:ro   # the app's code, read-only, from the base lab
+    ports:
+      - "127.0.0.1:8000:8000"               # localhost only: http://localhost:8000
+    networks:
+      - obs-lab
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  loadgen:
+    image: python:3.12.8-slim
+    command: ["python", "/loadgen/loadgen.py"]
+    environment:
+      TARGET: http://shop-demo:8000   # the service name works as a host name inside the obs-lab network
+      RATE: "5"                       # requests per second
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ../01-lab-setup/loadgen:/loadgen:ro
+    networks:
+      - obs-lab
+    depends_on:
+      shop-demo:
+        condition: service_healthy
+    restart: unless-stopped
+
+  node-exporter:
+    # The official exporter for host metrics. It serves them at http://node-exporter:9100/metrics on obs-lab.
+    # It runs with no extra flags: CPU, memory and load come from the Linux kernel, so they describe the machine
+    # Docker runs on (on macOS and Windows, Docker Desktop's Linux virtual machine), while disk and network
+    # figures describe this container. On a real server, run it on the host instead (see its README).
+    image: prom/node-exporter:v1.13.1
+    ports:
+      - "127.0.0.1:9100:9100"               # localhost only: curl localhost:9100/metrics
+    networks:
+      - obs-lab
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml   # the scrape configuration in ./prometheus
+      - --storage.tsdb.path=/prometheus                # where the time-series database keeps its files
+      - --web.enable-lifecycle                         # allows a config reload with: curl -X POST localhost:9090/-/reload
+    volumes:
+      - ./prometheus:/etc/prometheus:ro    # the whole folder (prometheus.yml and rules.yml), so edits show up inside the container
+      - prometheus-data:/prometheus        # stored samples survive docker compose down; down -v deletes them
+    ports:
+      - "127.0.0.1:9090:9090"              # localhost only: http://localhost:9090
+    networks:
+      - obs-lab
+    healthcheck:
+      # /-/ready answers 200 once Prometheus can serve queries; the image includes busybox wget
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  alertmanager:
+    # Receives firing alerts from Prometheus, then routes, groups, silences and inhibits them (lesson 8).
+    image: prom/alertmanager:v0.35.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml   # route tree, receivers and inhibit rules in ./alertmanager
+      - --storage.path=/alertmanager                       # silences and the notification log, kept in a volume
+      - --web.external-url=http://localhost:9093           # links in notifications point at the UI on your laptop
+      - --cluster.listen-address=                          # one Alertmanager only: turn off high-availability clustering
+    volumes:
+      - ./alertmanager:/etc/alertmanager:ro    # edit alertmanager.yml, then: curl -X POST localhost:9093/-/reload
+      - alertmanager-data:/alertmanager        # silences survive docker compose down; down -v deletes them
+    ports:
+      - "127.0.0.1:9093:9093"                  # localhost only: http://localhost:9093
+    networks:
+      - obs-lab
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9093/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  webhook:
+    # A tiny receiver: prints each notification's JSON, so you see what a pager or chat tool would be sent.
+    # Read it with: docker compose logs webhook. It listens on port 5001 inside obs-lab only.
+    image: python:3.12.8-slim
+    command: ["python", "/webhook/webhook.py"]
+    environment:
+      PORT: "5001"
+      PYTHONUNBUFFERED: "1"   # print each line at once, so docker compose logs shows it straight away
+    volumes:
+      - ./webhook:/webhook:ro
+    networks:
+      - obs-lab
+    restart: unless-stopped
+
+networks:
+  obs-lab: {}
+
+volumes:
+  prometheus-data: {}
+  alertmanager-data: {}

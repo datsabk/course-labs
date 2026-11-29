@@ -1,0 +1,48 @@
+# Data source provisioning for the 06-correlate-signals lab (lesson 19).
+# Grafana reads every YAML file in /etc/grafana/provisioning/datasources when it starts. Three data sources, one per
+# store, and two links between them, both keyed on the same trace_id string:
+#   Prometheus exemplars  -> Jaeger   (exemplarTraceIdDestinations: the exemplar label trace_id)
+#   Elasticsearch logs    -> Jaeger   (dataLinks: the log field trace_id)
+# The fixed uids let the links (and dashboards/shop-correlate.json) name their target.
+# Edit this file, then run: docker compose restart grafana
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy                  # the Grafana server sends the queries, not your browser
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false                # managed by this file: read-only in the UI
+    jsonData:
+      httpMethod: POST
+      timeInterval: 15s            # the scrape interval in prometheus/prometheus.yml
+      exemplarTraceIdDestinations:
+        - name: trace_id           # the exemplar label that holds the ID (set in app/shop_metrics.py)
+          datasourceUid: jaeger    # internal link: open that ID with the Jaeger data source below
+
+  - name: Jaeger
+    type: jaeger
+    uid: jaeger
+    access: proxy
+    url: http://jaeger:16686       # Jaeger's UI port also serves the query API that Grafana reads
+    editable: false
+
+  - name: Elasticsearch
+    type: elasticsearch
+    uid: elasticsearch
+    access: proxy
+    url: http://elasticsearch:9200
+    editable: false
+    jsonData:
+      index: 'shop-logs-*'         # every daily index that Logstash writes (lesson 17)
+      timeField: '@timestamp'      # the app's own time, set by Logstash's date filter
+      logMessageField: message     # Logstash renames the app's "msg" to "message"
+      logLevelField: level         # info, warning or error: Grafana colours each log line by it
+      dataLinks:
+        - field: trace_id          # the log field that holds the ID
+          datasourceUid: jaeger    # internal link to the Jaeger data source
+          url: '$${__value.raw}'   # the query for Jaeger: the field's value. "$$" stops Grafana from reading
+                                   # ${...} as an environment variable when it loads this file
+          urlDisplayLabel: View trace in Jaeger

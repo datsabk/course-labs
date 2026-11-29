@@ -1,0 +1,60 @@
+{
+  "title": "Shop Correlations",
+  "uid": "shop-correlate",
+  "description": "Checkout latency with trace_id exemplars, and checkout traffic by status. Provisioned from dashboards/shop-correlate.json in the 06-correlate-signals lab (lesson 19).",
+  "tags": ["shop-demo-otel", "course-lab"],
+  "timezone": "browser",
+  "editable": true,
+  "graphTooltip": 1,
+  "time": { "from": "now-30m", "to": "now" },
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Checkout p95 latency (markers are exemplars)",
+      "description": "Estimated 95th percentile of /checkout durations over 1 minute. Exemplars are on: each marker is one real request, and its trace_id links to Jaeger.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0 }, "overrides": [] },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{service=\"shop-demo-otel\", route=\"/checkout\"}[1m])))",
+          "legendFormat": "p95 /checkout",
+          "range": true,
+          "exemplar": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Checkout requests per second by status",
+      "description": "rate() of http_requests_total for /checkout over 1 minute, one line per status code.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 10 },
+      "fieldConfig": { "defaults": { "unit": "reqps", "min": 0 }, "overrides": [] },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (status) (rate(http_requests_total{service=\"shop-demo-otel\", route=\"/checkout\"}[1m]))",
+          "legendFormat": "{{status}}",
+          "range": true
+        }
+      ]
+    }
+  ]
+}

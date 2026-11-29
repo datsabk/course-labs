@@ -1,0 +1,9 @@
+# shop-demo-otel's Python packages, each pinned to one version. The Dockerfile installs them.
+# The OpenTelemetry packages come in matched sets: API, SDK and exporter 1.45.2 go with the instrumentation
+# packages 0.66b2 ("b" for beta). Upgrade them together, or pip reports a version conflict.
+flask==3.1.3
+opentelemetry-api==1.45.2
+opentelemetry-sdk==1.45.2
+opentelemetry-exporter-otlp-proto-grpc==1.45.2
+opentelemetry-instrumentation-flask==0.66b2
+opentelemetry-instrumentation-sqlite3==0.66b2

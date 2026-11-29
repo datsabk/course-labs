@@ -1,0 +1,12 @@
+# Grafana reads this file at start-up and creates the Pyroscope data source, which Profiles Drilldown uses.
+# The URL is the pyroscope service's name and port inside the obs-lab network, not localhost.
+apiVersion: 1
+
+datasources:
+  - name: Pyroscope
+    uid: pyroscope
+    type: grafana-pyroscope-datasource
+    access: proxy
+    url: http://pyroscope:4040
+    isDefault: true
+    editable: false

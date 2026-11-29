@@ -1,0 +1,18 @@
+# Alerting provisioning for the 03-grafana lab (lesson 11).
+# Grafana reads every YAML file in /etc/grafana/provisioning/alerting when it starts. This one creates the
+# contact point "webhook": each notification is sent as an HTTP POST of JSON to the lab's webhook container,
+# which prints it (docker compose logs webhook).
+# A contact point provisioned from a file cannot be edited in the UI (Alerting > Contact points).
+# Edit this file instead, then run: docker compose restart grafana
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: webhook                      # the name you pick as the contact point in an alert rule
+    receivers:
+      - uid: lab-webhook               # a fixed id: letters, digits, - and _, at most 40 characters
+        type: webhook
+        disableResolveMessage: false   # also send a message when the alert resolves
+        settings:
+          url: http://webhook:5001/    # the webhook service on obs-lab; the service name works as a host name
+          httpMethod: POST

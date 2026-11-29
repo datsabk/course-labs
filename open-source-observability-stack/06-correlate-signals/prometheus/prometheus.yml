@@ -1,0 +1,22 @@
+# Prometheus configuration of the 06-correlate-signals lab.
+# docker-compose.yml starts Prometheus with --enable-feature=exemplar-storage: without that flag Prometheus drops
+# the exemplars it scrapes, and Grafana has no trace_id to link from a latency panel to Jaeger.
+# After you edit this file, reload it without a restart:  curl -X POST localhost:9090/-/reload
+
+global:
+  scrape_interval: 15s      # how often every target is scraped
+  evaluation_interval: 15s  # how often rules would be evaluated (this lab loads none)
+
+scrape_configs:
+  # Prometheus serves its own metrics at /metrics too, so it scrapes itself.
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # The traced shop: GET http://shop-demo-otel:9464/metrics (shop_metrics.py), not the shop's own port 8001.
+  # Prometheus 3 asks for the OpenMetrics format first, the only text format that carries exemplars.
+  - job_name: shop-demo-otel
+    static_configs:
+      - targets: ["shop-demo-otel:9464"]
+        labels:
+          service: shop-demo-otel   # the same name as service.name in the traces and "service" in the log lines

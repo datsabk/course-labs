@@ -1,0 +1,87 @@
+# 07-pyroscope: the lab of lesson 20, Continuous Profiling with Grafana Pyroscope.
+# The shop with the Pyroscope SDK, its traffic, the Pyroscope server and Grafana in front of it:
+#   shop-demo  01-lab-setup's shop, unchanged, started by ./shop-demo/profiled.py with the Pyroscope SDK turned on
+#   loadgen    pretend shoppers, about 5 requests per second, without /report (code from ../01-lab-setup/loadgen)
+#   pyroscope  stores the profiles and serves its own UI and API on port 4040
+#   grafana    the Pyroscope data source and the Profiles Drilldown app (its Diff flame graph) on port 3000
+# Start: docker compose up -d   Check: curl -s localhost:4040/ready, then http://localhost:4040
+# Stop:  docker compose down    (down -v also deletes Grafana's database and its installed plugin)
+# Every published port listens on 127.0.0.1 only. Grafana's login is the dummy admin / admin.
+
+services:
+  shop-demo:
+    build: ./shop-demo                 # shop-demo/Dockerfile: python:3.12.8-slim plus pyroscope-io, no code
+    command: ["python", "/profiling/profiled.py"]
+    environment:
+      PORT: "8001"                     # 8001, as for the instrumented shop of labs 04 and 06
+      PYTHONPATH: /shop                # lets profiled.py import 01-lab-setup's app.py
+      PYTHONUNBUFFERED: "1"
+      PYROSCOPE_SERVER_ADDRESS: http://pyroscope:4040   # the server's name and port inside obs-lab
+      PYROSCOPE_SAMPLE_RATE: "100"     # stack samples per second (the SDK's default)
+    volumes:
+      - ../01-lab-setup/shop-demo:/shop:ro   # the shop's code, read-only: one copy of it for every lab
+      - ./shop-demo:/profiling:ro            # profiled.py
+    ports:
+      - "127.0.0.1:8001:8001"          # the shop: curl -s localhost:8001/report
+    networks:
+      - obs-lab
+    depends_on:
+      - pyroscope
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  loadgen:
+    image: python:3.12.8-slim
+    command: ["python", "/loadgen/loadgen.py"]
+    environment:
+      TARGET: http://shop-demo:8001
+      RATE: "5"                        # requests per second
+      SKIP_PATHS: /report              # every /report in the profiles is one you sent yourself
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ../01-lab-setup/loadgen:/loadgen:ro
+    networks:
+      - obs-lab
+    depends_on:
+      shop-demo:
+        condition: service_healthy
+    restart: unless-stopped
+
+  pyroscope:
+    # One process with every Pyroscope component and its built-in config. It keeps the profiles inside the
+    # container (no volume here), so a start after docker compose down begins with no history.
+    image: grafana/pyroscope:2.4.4
+    ports:
+      - "127.0.0.1:4040:4040"          # UI and API: http://localhost:4040, curl -s localhost:4040/ready
+    networks:
+      - obs-lab
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    environment:
+      # Profiles Drilldown (plugin id grafana-pyroscope-app), pinned. Grafana downloads it from grafana.com on the
+      # first start, before it starts serving, and keeps it in the grafana-data volume.
+      GF_PLUGINS_PREINSTALL_SYNC: grafana-pyroscope-app@3.2.0
+      GF_PLUGINS_PREINSTALL_AUTO_UPDATE: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro   # the Pyroscope data source
+      - grafana-data:/var/lib/grafana                         # Grafana's database and plugins: down -v deletes them
+    ports:
+      - "127.0.0.1:3000:3000"          # http://localhost:3000 (dummy login admin / admin)
+    networks:
+      - obs-lab
+    depends_on:
+      - pyroscope
+    restart: unless-stopped
+
+networks:
+  obs-lab: {}
+
+volumes:
+  grafana-data: {}

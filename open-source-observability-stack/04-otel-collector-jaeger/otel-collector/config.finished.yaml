@@ -1,0 +1,59 @@
+# The lab's OpenTelemetry Collector configuration after lesson 13 (OTel Collector Pipelines).
+# The Collector reads only config.yaml. This file is the finished version of the lesson's edits: compare yours with
+# it, or copy it over config.yaml and restart:
+#   cp otel-collector/config.finished.yaml otel-collector/config.yaml
+#   docker compose restart otel-collector
+#
+# Compared with lesson 12 it adds three processors (memory_limiter, resource, attributes), the debug exporter, a
+# fan-out (the traces pipeline sends to Jaeger and to the Collector's own log) and a second pipeline for metrics.
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133      # GET / answers {"status":"Server available",...} once the pipelines are running
+
+receivers:
+  otlp:                          # one listener on both ports, shared by the traces and the metrics pipeline
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317   # OTLP over gRPC
+      http:
+        endpoint: 0.0.0.0:4318   # OTLP over HTTP: send-test-span.sh posts to /v1/traces here
+
+processors:
+  memory_limiter:                # first in every pipeline: refuses new data before the Collector runs out of memory
+    check_interval: 1s           # how often memory use is measured (the processor's README recommends 1s)
+    limit_mib: 400               # hard limit: above it, the Collector also forces a garbage collection
+    spike_limit_mib: 100         # soft limit = 400 - 100 = 300 MiB: above it, new data is refused with a retryable error
+  resource:                      # edits resource attributes, which describe what sent the telemetry
+    attributes:
+      - key: deployment.environment.name
+        value: lab
+        action: upsert           # adds the attribute, or replaces its value if the sender already set it
+  attributes:                    # edits the attributes of each span (or metric data point, or log record)
+    actions:
+      - key: user.email
+        action: delete           # personal data should not leave the Collector
+  # The READMEs of resource and attributes say both are superseded by the transform processor, which does the same
+  # with statements such as: delete_key(span.attributes, "user.email"). Both still ship in contrib, at beta.
+  batch: {}                      # last: batches only what the processors before it kept (defaults: 8192 items or 200 ms)
+
+exporters:
+  debug:                         # prints telemetry in the Collector's own log: docker compose logs -f otel-collector
+    verbosity: detailed          # basic (the default): one summary line per batch; normal: about one line per span;
+                                 # detailed: every field. Too noisy for a busy production Collector.
+  otlp_grpc/jaeger:              # the otlp_grpc exporter, given the name "jaeger"; older configs call this type "otlp"
+    endpoint: jaeger:4317        # Jaeger's own OTLP gRPC port, reached by its service name on the obs-lab network
+    tls:
+      insecure: true             # plain gRPC inside the lab network; use TLS between real machines
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, attributes, batch]   # applied in this order
+      exporters: [otlp_grpc/jaeger, debug]                        # fan-out: each exporter gets the same spans
+    metrics:                                                      # one pipeline per signal type
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [debug]                                          # this lab has no metrics backend

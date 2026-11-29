@@ -1,0 +1,23 @@
+# Prometheus configuration for the 03-grafana lab.
+# The same scrape jobs you built in 02-prometheus-alertmanager (lessons 3 and 4), so Grafana has data to draw.
+# After you edit this file, reload it without a restart:  curl -X POST localhost:9090/-/reload
+
+global:
+  scrape_interval: 15s      # how often every target is scraped (Prometheus's own default is 1m)
+  evaluation_interval: 15s  # how often rules would be evaluated (this lab loads none)
+
+scrape_configs:
+  # Prometheus serves its own metrics at /metrics too, so it scrapes itself.
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # The demo shop: GET http://shop-demo:8000/metrics. The service name works as a host name on obs-lab.
+  - job_name: shop-demo
+    static_configs:
+      - targets: ["shop-demo:8000"]
+
+  # Host metrics from node_exporter (lesson 4), used by lesson 10's resource panels.
+  - job_name: node-exporter
+    static_configs:
+      - targets: ["node-exporter:9100"]

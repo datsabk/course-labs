@@ -1,0 +1,32 @@
+# Prometheus configuration of the 08-capstone-broken-app lab (lesson 21).
+# It brings together what lessons 3 to 8 built: scrape jobs, the alerting rules in rules.yml, and Alertmanager.
+# After you edit this file or rules.yml, reload without a restart:  curl -X POST localhost:9090/-/reload
+
+global:
+  scrape_interval: 15s      # how often every target is scraped
+  evaluation_interval: 15s  # how often the rules in rules.yml are evaluated
+
+rule_files:
+  - rules.yml               # a relative path is read from this file's folder: /etc/prometheus/rules.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]   # the service name works as a host name on obs-lab
+
+scrape_configs:
+  # Prometheus serves its own metrics at /metrics too, so it scrapes itself.
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # shop-demo 1.1.0 serves its metrics on their own port, 9464 (shop-demo/telemetry.py), not on the shop's port 8000.
+  # The job name shop-demo is the one the rules and lesson 10's dashboards filter on.
+  - job_name: shop-demo
+    static_configs:
+      - targets: ["shop-demo:9464"]
+
+  # Host metrics for the resource panels of the Shop Overview (improved) dashboard.
+  - job_name: node-exporter
+    static_configs:
+      - targets: ["node-exporter:9100"]

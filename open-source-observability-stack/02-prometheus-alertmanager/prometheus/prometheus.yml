@@ -1,0 +1,35 @@
+# Prometheus configuration for the 02-prometheus-alertmanager lab.
+# After you edit this file, reload it without a restart:  curl -X POST localhost:9090/-/reload
+
+global:
+  scrape_interval: 15s      # how often every target is scraped (Prometheus's own default is 1m)
+  evaluation_interval: 15s  # how often rules are evaluated (none load until you add rule_files below)
+
+# Lesson 7 (Prometheus Recording and Alerting Rules) adds these two lines here, between global and scrape_configs,
+# to load the recording and alerting rules in rules.yml (a relative path is read from this file's folder):
+#
+# rule_files:
+#   - rules.yml
+
+# Lesson 8 (Alertmanager Routing, Grouping and Silences) adds this block here too, so that Prometheus sends
+# firing alerts to the lab's Alertmanager (the service name alertmanager works as a host name on obs-lab):
+#
+# alerting:
+#   alertmanagers:
+#     - static_configs:
+#         - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # Prometheus serves its own metrics at /metrics too, so it scrapes itself.
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # The demo shop. Prometheus sends GET http://shop-demo:8000/metrics: http and /metrics are the defaults.
+  # Inside the obs-lab network the service name shop-demo works as a host name.
+  - job_name: shop-demo
+    static_configs:
+      - targets: ["shop-demo:8000"]
+
+  # Lesson 4 (Prometheus Scrape Configs and Exporters) adds a node-exporter job here, at the end of the file.
+  # The node-exporter container already runs, but Prometheus scrapes only the targets listed in this file.

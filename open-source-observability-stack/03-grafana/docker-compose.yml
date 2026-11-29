@@ -1,0 +1,122 @@
+# 03-grafana: the lab of the course's Grafana section (lessons 9 to 11).
+# It starts shop-demo, loadgen, a node exporter, a Prometheus server that scrapes all three every 15 seconds,
+# Grafana on port 3000, and a webhook receiver that prints what Grafana alerting sends (lesson 11).
+# Grafana reads three kinds of provisioning files when it starts:
+#   grafana/provisioning/datasources/prometheus.yml   adds Prometheus as the default data source
+#   grafana/provisioning/dashboards/dashboards.yml    loads every dashboard JSON file in ./dashboards
+#   grafana/provisioning/alerting/contact-points.yml  adds the contact point "webhook" (lesson 11)
+# Start: docker compose up -d   Check: docker compose ps, then http://localhost:3000 (admin / admin)
+# Stop:  docker compose down    (down -v also deletes the dashboards and alert rules you saved in the UI)
+# shop-demo and loadgen run the same code as 01-lab-setup, and webhook the same code as 02-prometheus-alertmanager,
+# mounted read-only from those folders, so there is one copy of each. Stop the other labs first: they publish the
+# same ports.
+
+services:
+  shop-demo:
+    image: python:3.12.8-slim
+    command: ["python", "/app/app.py"]
+    environment:
+      PORT: "8000"
+      PYTHONUNBUFFERED: "1"
+      SLOW_CHECKOUT_RATE: "0.05"   # share of checkouts that take about 1 second
+      # Share of checkouts that fail with HTTP 500: 0.03 unless the shell sets CHECKOUT_ERROR_RATE.
+      # ./generate-errors.sh recreates this container with 0.5, and ./generate-errors.sh stop with 0.03 (lesson 11).
+      CHECKOUT_ERROR_RATE: "${CHECKOUT_ERROR_RATE:-0.03}"
+    volumes:
+      - ../01-lab-setup/shop-demo:/app:ro   # the app's code, read-only, from the base lab
+    ports:
+      - "127.0.0.1:8000:8000"               # localhost only: http://localhost:8000
+    networks:
+      - obs-lab
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  loadgen:
+    image: python:3.12.8-slim
+    command: ["python", "/loadgen/loadgen.py"]
+    environment:
+      TARGET: http://shop-demo:8000   # the service name works as a host name inside the obs-lab network
+      RATE: "5"                       # requests per second
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ../01-lab-setup/loadgen:/loadgen:ro
+    networks:
+      - obs-lab
+    depends_on:
+      shop-demo:
+        condition: service_healthy
+    restart: unless-stopped
+
+  node-exporter:
+    # Host metrics (CPU, memory, load) for the resource panels of lesson 10. Prometheus already scrapes it here.
+    image: prom/node-exporter:v1.13.1
+    ports:
+      - "127.0.0.1:9100:9100"               # localhost only: curl localhost:9100/metrics
+    networks:
+      - obs-lab
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml   # the scrape configuration in ./prometheus
+      - --storage.tsdb.path=/prometheus                # where the time-series database keeps its files
+      - --web.enable-lifecycle                         # allows a config reload with: curl -X POST localhost:9090/-/reload
+    volumes:
+      - ./prometheus:/etc/prometheus:ro    # edit prometheus.yml here, then reload
+      - prometheus-data:/prometheus        # stored samples survive docker compose down; down -v deletes them
+    ports:
+      - "127.0.0.1:9090:9090"              # localhost only: http://localhost:9090
+    networks:
+      - obs-lab
+    healthcheck:
+      # /-/ready answers 200 once Prometheus can serve queries; the image includes busybox wget
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  grafana:
+    # Grafana OSS. It stores no metrics: every panel sends its query to Prometheus when it is drawn.
+    # Its own database (SQLite, in the grafana-data volume) keeps users, saved dashboards and settings.
+    image: grafana/grafana:13.3.2
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro   # data source, dashboard provider and contact point files
+      - ./dashboards:/etc/grafana/dashboards:ro               # the dashboard JSON files the provider loads
+      - grafana-data:/var/lib/grafana                         # Grafana's database (also your alert rules): down -v deletes it
+    ports:
+      - "127.0.0.1:3000:3000"              # localhost only: http://localhost:3000 (dummy login admin / admin)
+    networks:
+      - obs-lab
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    restart: unless-stopped
+
+  webhook:
+    # A tiny receiver for lesson 11: prints the JSON of every notification that Grafana's contact point "webhook"
+    # sends. Read it with: docker compose logs webhook. It listens on port 5001 inside obs-lab only (not published).
+    image: python:3.12.8-slim
+    command: ["python", "/webhook/webhook.py"]
+    environment:
+      PORT: "5001"
+      PYTHONUNBUFFERED: "1"   # print each line at once, so docker compose logs shows it straight away
+    volumes:
+      - ../02-prometheus-alertmanager/webhook:/webhook:ro   # the same receiver code as lesson 8, read-only
+    networks:
+      - obs-lab
+    restart: unless-stopped
+
+networks:
+  obs-lab: {}
+
+volumes:
+  prometheus-data: {}
+  grafana-data: {}

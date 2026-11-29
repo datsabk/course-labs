@@ -1,0 +1,30 @@
+# The OpenTelemetry Collector of the 06-correlate-signals lab: spans in over OTLP, out to Jaeger.
+# It is lesson 13's traces pipeline without the debug exporter, so the Collector's log stays quiet. Read it in
+# the order of lesson 12: receivers, processors, exporters, then the service section that wires them together.
+# The Collector reads this file only when it starts: after an edit, run docker compose restart otel-collector
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317   # the app sends here (OTEL_EXPORTER_OTLP_ENDPOINT), inside the obs-lab network only
+
+processors:
+  memory_limiter:                # first: refuses new data before the Collector runs out of memory
+    check_interval: 1s
+    limit_mib: 400
+    spike_limit_mib: 100
+  batch: {}                      # last: groups spans into batches before export
+
+exporters:
+  otlp_grpc/jaeger:              # the otlp_grpc exporter, named "jaeger"
+    endpoint: jaeger:4317        # Jaeger's own OTLP gRPC port on the obs-lab network
+    tls:
+      insecure: true             # plain gRPC inside the lab network; use TLS between real machines
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_grpc/jaeger]

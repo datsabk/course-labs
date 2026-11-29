@@ -1,0 +1,16 @@
+# Data source provisioning for the 03-grafana lab (lesson 9).
+# Grafana reads every YAML file in /etc/grafana/provisioning/datasources when it starts and creates or updates
+# the data sources listed in it. Edit this file, then run: docker compose restart grafana
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus              # a fixed id: the JSON files in the lab's dashboards folder refer to it
+    access: proxy                # the Grafana server sends the queries, not your browser
+    url: http://prometheus:9090  # the service name works as a host name on obs-lab
+    isDefault: true              # preselected when you add a new panel or open Explore
+    editable: false              # managed by this file: the Grafana UI shows it read-only
+    jsonData:
+      httpMethod: POST           # send queries as POST, which allows long queries
+      timeInterval: 15s          # the scrape interval set in the lab's prometheus/prometheus.yml

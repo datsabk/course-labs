@@ -1,0 +1,4 @@
+# The Pyroscope Python SDK, pinned to one version. The Dockerfile installs it.
+# pyroscope-io 1.4.0 supports CPython 3.11 to 3.15 and ships ready-built wheels for Linux on x86_64 and arm64,
+# so pip downloads it without compiling anything. The shop itself uses the standard library only.
+pyroscope-io==1.4.0
