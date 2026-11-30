@@ -1,0 +1,24 @@
+# Lab 05-capstone: the "server". It runs one container of the sample app, pulled from GitHub Container Registry.
+# The deploy jobs in capstone.yml run this same file on their runner; on your laptop you run it yourself.
+#
+# Set two variables first, in the same terminal (see README.md):
+#   IMAGE_OWNER  your GitHub user name, in lowercase
+#   APP_VERSION  the full commit SHA whose image you want to run, for example from: git rev-parse HEAD
+# If you forget one, the image name contains set_image_owner or set_app_version, so the pull fails on purpose.
+# To see the name Compose will pull, run: docker compose config --images
+name: capstone
+
+services:
+  app:
+    # Pinned to one commit's image, never latest, so you always know exactly which version runs.
+    image: ghcr.io/${IMAGE_OWNER:-set_image_owner}/sample-app:${APP_VERSION:-set_app_version}
+    ports:
+      # Localhost only: the app answers on this machine, not to other machines on your network.
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      # The image has no curl, so Python asks the app for its page. Healthy means it answered.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s

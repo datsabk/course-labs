@@ -1,0 +1,52 @@
+# Lab 02-docker-build: test the sample app, then build its Docker image.
+# Copy this file to .github/workflows/ at the top of your fork (see README.md).
+name: Test and build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Run the tests
+        working-directory: ci-cd-and-devops-fundamentals/02-docker-build
+        run: python -m unittest discover -s tests -v
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the image
+        uses: docker/build-push-action@v7
+        with:
+          context: ci-cd-and-devops-fundamentals/02-docker-build
+          tags: sample-app:${{ github.sha }}
+          load: true
+          # Nothing is published in this lab. Pull requests must never push.
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test the image
+        env:
+          IMAGE: sample-app:${{ github.sha }}
+        run: |
+          echo "Running $IMAGE"
+          docker run --rm "$IMAGE"

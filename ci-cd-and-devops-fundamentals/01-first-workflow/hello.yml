@@ -1,0 +1,16 @@
+name: Hello workflow
+
+on: push
+
+jobs:
+  say-hello:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Say hello
+        run: echo "Hello from GitHub Actions"
+
+      - name: List the files
+        run: ls
