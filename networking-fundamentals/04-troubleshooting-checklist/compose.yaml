@@ -1,0 +1,64 @@
+# Lab 04 of Internet & Networking Fundamentals: the troubleshooting checklist.
+# Open the shell with:   docker compose run --rm lab
+# That also starts the lab's two servers: dns (a DNS server for the lab.test names, 10.77.0.53)
+# and web (the HTTPS site https://shop.lab.test, 10.77.0.80). In the shell, ./break-it.sh gives the
+# site one hidden fault and ./check.sh checks your answer.
+#
+# This lab publishes no port: nothing on your laptop listens for connections. The shell reaches the
+# servers over the lab's own network, 10.77.0.0/24 (port 53 for DNS, port 443 for HTTPS), and the
+# internet through Docker's gateway, 10.77.0.1.
+services:
+  lab:
+    build: .
+    hostname: lab
+    # Docker already grants NET_RAW by default. It is listed so that ping works everywhere (as in lab 01).
+    cap_add:
+      - NET_RAW
+    # The shell's resolver is still Docker's built-in DNS server, 127.0.0.11. It answers container names
+    # itself and passes every other question to the lab's DNS server, which knows shop.lab.test and
+    # forwards the rest (example.com and so on) to the DNS servers your laptop uses.
+    dns:
+      - 10.77.0.53
+    networks:
+      labnet:
+        ipv4_address: 10.77.0.10
+    volumes:
+      - state:/lab-state
+    depends_on:
+      - dns
+      - web
+    stdin_open: true
+    tty: true
+
+  dns:
+    build: ./server
+    command: ["dns"]
+    hostname: ns1
+    environment:
+      WEB_IP: 10.77.0.80
+    networks:
+      labnet:
+        ipv4_address: 10.77.0.53
+    volumes:
+      - state:/lab-state
+
+  web:
+    build: ./server
+    command: ["web"]
+    hostname: shop
+    networks:
+      labnet:
+        ipv4_address: 10.77.0.80
+    volumes:
+      - state:/lab-state
+
+networks:
+  labnet:
+    ipam:
+      config:
+        - subnet: 10.77.0.0/24
+
+# Shared by the three containers: break-it.sh writes the fault here, the servers read it, and the web
+# server leaves its CA certificate here for the shell to trust. docker compose down -v deletes it.
+volumes:
+  state:

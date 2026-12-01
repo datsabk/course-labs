@@ -1,0 +1,13 @@
+# Lab 01 of Internet & Networking Fundamentals: a Linux shell with ping, traceroute and ip.
+# Open the shell with:   docker compose run --rm lab
+# This lab publishes no port: the shell only sends packets out to the internet.
+services:
+  lab:
+    build: .
+    hostname: lab
+    # Docker already grants NET_RAW by default. It is listed so that ping and
+    # traceroute's ICMP and TCP modes also work on engines that leave it out.
+    cap_add:
+      - NET_RAW
+    stdin_open: true
+    tty: true

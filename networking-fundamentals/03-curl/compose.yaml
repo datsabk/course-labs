@@ -1,0 +1,10 @@
+# Lab 03 of Internet & Networking Fundamentals: a Linux shell with curl (and dig, for DNS checks).
+# Open the shell with:   docker compose run --rm lab
+# This lab publishes no port: the shell only makes requests out, to port 443 (HTTPS)
+# and port 80 (HTTP) on servers such as example.com and httpbin.org.
+services:
+  lab:
+    build: .
+    hostname: lab
+    stdin_open: true
+    tty: true
