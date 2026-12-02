@@ -1,0 +1,22 @@
+# Lab 04 of Computers & Linux Fundamentals: a Linux shell and a small web server for the health check.
+# Open the shell with:   docker compose run --rm lab
+# "run" starts the web service first. When you are done, stop it with:   docker compose down
+# No port is published on your laptop: nginx listens on port 80 inside the lab's own network,
+# where the lab shell reaches it as http://web/.
+services:
+  lab:
+    build: .
+    hostname: lab
+    # This folder is shared with the container at /lab, so you can edit health-check.sh
+    # in the lab shell or in your own editor.
+    working_dir: /lab
+    volumes:
+      - .:/lab
+    depends_on:
+      - web
+    stdin_open: true
+    tty: true
+
+  # The web page that the health check's URL check asks for: nginx's welcome page.
+  web:
+    image: nginx:1.30.8-alpine

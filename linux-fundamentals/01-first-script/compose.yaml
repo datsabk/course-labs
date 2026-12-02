@@ -1,0 +1,14 @@
+# Lab 01 of Computers & Linux Fundamentals: a Linux shell with Bash 5.2 for your first script.
+# Open the shell with:   docker compose run --rm lab
+# This lab publishes no port: nothing listens for connections, and the shell needs no network.
+services:
+  lab:
+    build: .
+    hostname: lab
+    # This folder is shared with the container at /lab, so a script you write in the
+    # lab shell stays here when you exit, and you can also edit it in your own editor.
+    working_dir: /lab
+    volumes:
+      - .:/lab
+    stdin_open: true
+    tty: true

@@ -1,0 +1,3 @@
+# Keep Linux line endings (LF) in shell scripts, even when Git on Windows checks them out.
+# A Windows line ending (CRLF) makes bash fail with errors that mention \r.
+*.sh text eol=lf

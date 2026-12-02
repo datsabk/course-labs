@@ -1,0 +1,14 @@
+# Lab 02 of Computers & Linux Fundamentals: a Linux shell with Bash 5.2 for variables, loops and conditions.
+# Open the shell with:   docker compose run --rm lab
+# This lab publishes no port: nothing listens for connections, and the shell needs no network.
+services:
+  lab:
+    build: .
+    hostname: lab
+    # This folder is shared with the container at /lab, so a change you make to check-sizes.sh
+    # (in the lab shell or in your own editor) is used the next time you run it.
+    working_dir: /lab
+    volumes:
+      - .:/lab
+    stdin_open: true
+    tty: true

@@ -1,0 +1,17 @@
+# Lab 03 of Computers & Linux Fundamentals: a Linux shell with cron, for your first cron job.
+# Open the shell with:   docker compose run --rm lab
+# This lab publishes no port: nothing listens for connections, and the shell needs no network.
+services:
+  lab:
+    build: .
+    hostname: lab
+    # crontab -e opens the editor named in EDITOR.
+    environment:
+      EDITOR: nano
+    # This folder is shared with the container at /lab, so cron runs /lab/tick.sh from here.
+    # Cron itself, the crontab and /tmp/tick.log live in the container and go when you exit.
+    working_dir: /lab
+    volumes:
+      - .:/lab
+    stdin_open: true
+    tty: true
