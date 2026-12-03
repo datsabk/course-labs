@@ -1,0 +1,10 @@
+Subject: Export button does nothing
+
+Hi team,
+
+Since last Tuesday the "Export to CSV" button on the reports page does
+nothing when I click it. It is not urgent, I can copy the numbers by hand
+for now, but it would be nice to have it back.
+
+Cheers,
+Tom Okafor

@@ -1,0 +1,2 @@
+# Lab 02: the only package these scripts need. Pinned so every learner gets the same version.
+requests==2.34.2

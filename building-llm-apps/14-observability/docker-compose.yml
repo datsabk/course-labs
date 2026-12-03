@@ -1,0 +1,14 @@
+# Lab 14, optional: Jaeger, to see the spans of `python3 traced_ask.py ... --otel` as a waterfall in a browser.
+# Start:  docker compose up -d
+# Check:  docker compose ps   (the jaeger service is running), then open http://localhost:16686
+# Stop:   docker compose down (Jaeger keeps traces in memory only, so they are gone after it stops)
+# The Ollama container of 01-ollama-setup keeps running separately; this file does not touch it.
+services:
+  jaeger:
+    # Jaeger v2 with no config file runs "all in one": it receives OTLP, keeps traces in memory and serves the UI.
+    # Pinned version, so every learner runs the same Jaeger.
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      # host IP : host port : container port. 127.0.0.1 keeps both reachable from this laptop only.
+      - "127.0.0.1:16686:16686"   # the Jaeger UI
+      - "127.0.0.1:4318:4318"     # OTLP over HTTP: traced_ask.py --otel sends its spans to /v1/traces here

@@ -1,0 +1,2 @@
+# Lab 03: the only package this script needs (the same pin as 02-python-first-request).
+requests==2.34.2

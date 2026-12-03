@@ -1,0 +1,2 @@
+# Lab 12: requests for the streamed HTTP calls, the same pin as the earlier labs. Everything else is the standard library.
+requests==2.34.2

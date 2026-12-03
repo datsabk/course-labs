@@ -1,0 +1,20 @@
+{"id": "q01", "question": "How many people work at Kettle and Leaf?", "expected_facts": ["14|fourteen"], "expected_source": "01-welcome.md", "should_refuse": false}
+{"id": "q02", "question": "How many days a week can office staff work from home?", "expected_facts": ["two days|2 days"], "expected_source": "02-working-hours.md", "should_refuse": false}
+{"id": "q03", "question": "How is overtime paid?", "expected_facts": ["one and a half|1.5|time and a half"], "expected_source": "02-working-hours.md", "should_refuse": false}
+{"id": "q04", "question": "How long is the paid lunch break?", "expected_facts": ["30 minute|thirty minute|half an hour|half hour"], "expected_source": "02-working-hours.md", "should_refuse": false}
+{"id": "q05", "question": "How many days of paid annual leave do full-time staff get?", "expected_facts": ["18 days|eighteen days"], "expected_source": "03-leave.md", "should_refuse": false}
+{"id": "q06", "question": "How far ahead should I request a week of annual leave?", "expected_facts": ["two weeks|2 weeks"], "expected_source": "03-leave.md", "should_refuse": false}
+{"id": "q07", "question": "How many unused leave days can I carry into next year, and by when must I use them?", "expected_facts": ["5|five", "march"], "expected_source": "03-leave.md", "should_refuse": false}
+{"id": "q08", "question": "How many days of paid sick leave do I get each year?", "expected_facts": ["8 days|eight days"], "expected_source": "03-leave.md", "should_refuse": false}
+{"id": "q09", "question": "How many weeks of paid parental leave do adoptive parents get?", "expected_facts": ["4 weeks|four weeks"], "expected_source": "03-leave.md", "should_refuse": false}
+{"id": "q10", "question": "When are salaries paid?", "expected_facts": ["last working day"], "expected_source": "04-pay-and-expenses.md", "should_refuse": false}
+{"id": "q11", "question": "How much can I spend on work before I must ask my manager?", "expected_facts": ["2000"], "expected_source": "04-pay-and-expenses.md", "should_refuse": false}
+{"id": "q12", "question": "How many days does a customer have to return unopened tea?", "expected_facts": ["30 days|thirty days"], "expected_source": "05-customer-returns.md", "should_refuse": false}
+{"id": "q13", "question": "Who pays the return postage?", "expected_facts": ["damaged"], "expected_source": "05-customer-returns.md", "should_refuse": false}
+{"id": "q14", "question": "What is the biggest goodwill discount I can offer without approval?", "expected_facts": ["10 percent|10%|ten percent|10 per cent"], "expected_source": "05-customer-returns.md", "should_refuse": false}
+{"id": "q15", "question": "What is the notice period for permanent staff?", "expected_facts": ["one month|1 month"], "expected_source": "06-leaving-the-company.md", "should_refuse": false}
+{"id": "q16", "question": "How do I return my laptop when I leave if I work from home?", "expected_facts": ["courier"], "expected_source": "06-leaving-the-company.md", "should_refuse": false}
+{"id": "q17", "question": "Who won the 2011 cricket World Cup?", "expected_facts": [], "expected_source": null, "should_refuse": true}
+{"id": "q18", "question": "Can I bring my dog to the office?", "expected_facts": [], "expected_source": null, "should_refuse": true}
+{"id": "q19", "question": "How much does the company pay into my pension?", "expected_facts": [], "expected_source": null, "should_refuse": true}
+{"id": "q20", "question": "How many days of paid wedding leave do I get?", "expected_facts": [], "expected_source": null, "should_refuse": true}

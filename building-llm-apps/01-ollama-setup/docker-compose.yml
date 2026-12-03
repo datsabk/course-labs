@@ -1,0 +1,19 @@
+# Lab 01: the Ollama model server for the Building LLM Apps course.
+# Start:  docker compose up -d
+# Model:  docker compose exec ollama ollama pull llama3.2:3b
+# Check:  curl http://localhost:11434/api/version
+# Stop:   docker compose down      (add -v to also delete the downloaded models)
+services:
+  ollama:
+    # Pinned version, so every learner runs the same Ollama.
+    image: ollama/ollama:0.40.19
+    ports:
+      # host IP : host port : container port. 127.0.0.1 keeps it reachable from this laptop only.
+      - "127.0.0.1:11434:11434"
+    volumes:
+      # Ollama keeps its models under /root/.ollama/models. A named volume keeps them
+      # when the container is removed, so you download each model only once.
+      - ollama-models:/root/.ollama
+
+volumes:
+  ollama-models: {}

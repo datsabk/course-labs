@@ -1,0 +1,45 @@
+# Lab 16: the handbook assistant and its model server, packaged so that anyone can start both.
+# Start:  docker compose up --build -d
+# Models: docker compose exec ollama ollama pull llama3.2:3b
+#         docker compose exec ollama ollama pull nomic-embed-text
+# Index:  docker compose exec app python index.py
+# Check:  docker compose ps   (both services Up and healthy), then open http://localhost:8000
+# Stop:   docker compose down (add -v to also delete the models and the index)
+services:
+  ollama:
+    # The same pinned Ollama as 01-ollama-setup.
+    image: ollama/ollama:0.40.19
+    # No ports: only the app talks to Ollama, over the Compose network, as http://ollama:11434.
+    volumes:
+      - ollama-models:/root/.ollama     # the downloaded models, kept through docker compose down
+    healthcheck:
+      # The image has no curl. `ollama list` asks the server for its models and exits with 1 if it gets no answer.
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build: .                            # the Dockerfile in this folder
+    ports:
+      # host IP : host port : container port. 127.0.0.1 keeps the app reachable from this laptop only.
+      - "127.0.0.1:8000:8000"
+    environment:
+      OLLAMA_URL: http://ollama:11434   # the service name, not localhost: here localhost is the app container
+      INDEX_PATH: /data/index.json      # inside the named volume index-data
+      CHAT_MODEL: llama3.2:3b           # pull any model you put here, then: docker compose up -d
+    volumes:
+      - index-data:/data                # the index, kept through docker compose down
+    depends_on:
+      ollama:
+        condition: service_healthy      # start the app only once Ollama answers
+    healthcheck:
+      # The slim image has no curl either, so Python asks for GET /health. An error or HTTP 4xx/5xx exits with 1.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  ollama-models: {}
+  index-data: {}

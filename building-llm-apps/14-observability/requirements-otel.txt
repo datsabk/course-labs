@@ -1,0 +1,5 @@
+# Lab 14, optional: the OpenTelemetry SDK and its OTLP over HTTP exporter, for `python3 traced_ask.py ... --otel`.
+# Install after requirements.txt: pip install -r requirements-otel.txt
+# The two packages are released together, so keep their versions the same.
+opentelemetry-sdk==1.45.3
+opentelemetry-exporter-otlp-proto-http==1.45.3

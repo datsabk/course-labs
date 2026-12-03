@@ -1,0 +1,2 @@
+# Lab 09: the only package these scripts need, with the same pin as the earlier labs.
+requests==2.34.2

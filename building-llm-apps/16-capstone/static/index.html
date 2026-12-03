@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ask the Kettle and Leaf handbook</title>
+  <!-- Lab 16: the page of 15-web-ui, unchanged except for the message when the app cannot be reached. app.py
+       serves it at http://localhost:8000/ and answers POST /ask. Everything is in this file, with no outside
+       fonts, scripts or styles, so it works offline. -->
+  <style>
+    body { margin: 0; background: #f6f5f2; color: #1f2328;
+           font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.5; }
+    main { max-width: 42rem; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.5rem; margin-bottom: 1rem; }
+    h2 { font-size: 1.1rem; margin: 1.4rem 0 .4rem; }
+    label { display: block; font-weight: 600; margin-bottom: .4rem; }
+    textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .6rem;
+               border: 1px solid #b8b5ad; border-radius: 6px; }
+    button { margin-top: .6rem; font: inherit; font-weight: 600; padding: .5rem 1.4rem; border: 0;
+             border-radius: 6px; background: #2f6f4f; color: #fff; cursor: pointer; }
+    button:disabled { background: #8aa597; cursor: wait; }
+    #status { min-height: 1.5em; color: #5b5f66; }
+    #status.error { color: #a3261d; font-weight: 600; }
+    #answer { white-space: pre-wrap; min-height: 3em; padding: .8rem; background: #fff;
+              border: 1px solid #ddd9d0; border-radius: 6px; }
+    #sources { list-style: none; padding: 0; }
+    #sources li { margin: .3rem 0; font-family: Menlo, Consolas, monospace; font-size: .9rem; }
+    .note { font-size: .9rem; color: #5b5f66; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Ask the Kettle and Leaf handbook</h1>
+  <form id="ask-form">
+    <label for="question">Your question</label>
+    <textarea id="question" rows="3" placeholder="How many days of sick leave do I get?"></textarea>
+    <button id="ask-button" type="submit">Ask</button>
+  </form>
+  <p id="status" role="status"></p>
+  <h2>Answer</h2>
+  <div id="answer"></div>
+  <h2>Sources</h2>
+  <ul id="sources"></ul>
+  <p class="note">Answers come from a small local model and can be wrong: check them against the sources.</p>
+</main>
+<script>
+// Every piece of text from the server goes into the page with textContent, never innerHTML. The browser then
+// shows it as characters, so an answer that contains <img src=x onerror=...> cannot run script on this page.
+const form = document.getElementById("ask-form");
+const box = document.getElementById("question");
+const button = document.getElementById("ask-button");
+const statusLine = document.getElementById("status");
+const answer = document.getElementById("answer");
+const sources = document.getElementById("sources");
+
+function setStatus(text, isError = false) {
+  statusLine.textContent = text;
+  statusLine.className = isError ? "error" : "";
+}
+
+function showSources(list) {
+  sources.replaceChildren();                       // remove the items of the last answer
+  for (const source of list) {
+    const item = document.createElement("li");
+    item.textContent = `[${source.number}] ${source.label}`;
+    item.dataset.number = source.number;
+    sources.append(item);
+  }
+}
+
+// One event from the stream. Returns true for the last one (done or error).
+function handle(event) {
+  if (event.type === "sources") {
+    showSources(event.sources);
+    if (event.sources.length) setStatus("Writing the answer...");
+  } else if (event.type === "token") {
+    answer.textContent += event.text;              // text, never HTML
+  } else if (event.type === "done") {
+    for (const item of [...sources.children]) {    // keep only the sources the answer cites
+      if (!event.cited.includes(Number(item.dataset.number))) item.remove();
+    }
+    if (event.problems.length) {
+      setStatus("Check this answer against the handbook: its citations did not check out.", true);
+    } else {
+      setStatus(event.status === "refused" ? "The handbook does not answer this question." : "Done.");
+    }
+    return true;
+  } else if (event.type === "error") {
+    setStatus(event.message, true);
+    return true;
+  }
+  return false;
+}
+
+async function ask(question) {
+  const response = await fetch("/ask", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({question}),
+  });
+  if (!response.ok) {                              // 400, 413, 422, 500 or 503: the reason is in "detail"
+    let message = `The request failed (HTTP ${response.status}).`;
+    try {
+      const data = await response.json();
+      if (typeof data.detail === "string") message = data.detail;
+    } catch (ignored) {}                           // not JSON: keep the general message
+    if (response.status === 413) {                 // a body over 16 KB: FastAPI stopped reading it
+      message = "Your question is far too long. Please keep it to 1,000 characters or fewer.";
+    }
+    throw new Error(message);
+  }
+  const reader = response.body.getReader();        // read the body piece by piece as it arrives
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finished = false;
+  while (true) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, {stream: true});
+    const lines = buffer.split("\n");
+    buffer = lines.pop();                          // a line can arrive in two pieces: keep the unfinished end
+    for (const line of lines) {
+      if (line.trim() && handle(JSON.parse(line))) finished = true;
+    }
+  }
+  if (!finished) throw new Error("The answer stopped before it was finished. Please try again.");
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();                          // stay on this page instead of reloading it
+  answer.textContent = "";
+  sources.replaceChildren();
+  setStatus("Searching the handbook...");
+  button.disabled = true;
+  try {
+    await ask(box.value);
+  } catch (error) {
+    // fetch() fails with a TypeError when it cannot reach the app server at all.
+    setStatus(error instanceof TypeError ? "Cannot reach the app. Is its container running? Try: docker compose ps"
+                                         : error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# Lab 16: the packages of the app image, the same pins as 15-web-ui. The Dockerfile installs them with pip.
+# FastAPI 0.165.0 and uvicorn 0.55.0 need Python 3.11 or newer; the image uses Python 3.13.
+requests==2.34.2
+pydantic==2.14.4
+fastapi==0.165.0
+uvicorn==0.55.0

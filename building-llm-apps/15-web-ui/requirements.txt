@@ -1,0 +1,7 @@
+# Lab 15: requests for the HTTP calls to Ollama, with the same pins as the earlier labs, plus the web server.
+# FastAPI 0.165.0 and uvicorn 0.55.0 need Python 3.11 or newer. FastAPI also installs Starlette, which it is
+# built on; pydantic is pinned to the version the earlier labs use.
+requests==2.34.2
+pydantic==2.14.4
+fastapi==0.165.0
+uvicorn==0.55.0

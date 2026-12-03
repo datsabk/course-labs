@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Full name of the person who wrote the email"
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "description": "The date the problem happened, as YYYY-MM-DD"
+    },
+    "priority": {
+      "type": "string",
+      "enum": ["low", "medium", "high"],
+      "description": "How urgent the email is"
+    }
+  },
+  "required": ["name", "date", "priority"]
+}

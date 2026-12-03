@@ -1,0 +1,6 @@
+# Lab 16: files that docker build never sends to the builder, so COPY . . cannot put them in the image.
+.venv
+**/__pycache__
+**/*.pyc
+index.json
+.env
