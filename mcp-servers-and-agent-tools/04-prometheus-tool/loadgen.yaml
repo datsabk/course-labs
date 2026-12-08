@@ -1,0 +1,48 @@
+# Steady traffic for the demo app, so its metrics have something to show. make traffic applies this file as you,
+# the cluster admin:  kubectl --context kind-lab apply -f loadgen.yaml
+# One pod sends about one request a second to the checkout Service. Every tenth request asks podinfo's
+# /status/500 endpoint, which always answers with status 500, so the error rate is never empty.
+# It lives in its own namespace, loadgen, which the read-only kubectl account of 03-kubectl-tool cannot see.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: loadgen
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+  namespace: loadgen
+  labels:
+    app: loadgen
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: loadgen
+  template:
+    metadata:
+      labels:
+        app: loadgen
+    spec:
+      containers:
+        - name: loadgen
+          # The demo app's own image: the node already has it, and it includes sh and curl.
+          image: ghcr.io/stefanprodan/podinfo:6.17.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              echo "loadgen: one request a second to checkout, every tenth to /status/500"
+              while true; do
+                for path in / / / / / / / / / /status/500; do
+                  curl -s -o /dev/null --max-time 2 "http://checkout.shop.svc.cluster.local$path"
+                  sleep 1
+                done
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi

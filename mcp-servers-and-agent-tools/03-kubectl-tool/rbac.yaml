@@ -1,0 +1,56 @@
+# The MCP server's own identity on the lab cluster: it may read pods, pod logs and events in the namespaces
+# shop and monitoring, and nothing else. setup.sh applies this file as you, the cluster admin:
+#   kubectl --context kind-lab apply -f rbac.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mcp
+---
+# A service account is an identity for a program. This one belongs to the MCP server, never to a person.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-reader
+  namespace: mcp
+---
+# A ClusterRole is defined once for the whole cluster. On its own it grants nothing: a RoleBinding below grants it
+# in one namespace. Only the read verbs, and only the three resources the tools need. No secrets, no configmaps,
+# no pods/exec, and no create, update, patch or delete on anything.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: mcp-pod-reader
+rules:
+  - apiGroups: [""]                          # "" is the core API group, where pods and events live
+    resources: ["pods", "pods/log", "events"]
+    verbs: ["get", "list", "watch"]
+---
+# Grant the role in shop, the demo app's namespace...
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcp-reader-pod-reader
+  namespace: shop
+subjects:
+  - kind: ServiceAccount
+    name: mcp-reader
+    namespace: mcp
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: mcp-pod-reader
+---
+# ...and in monitoring, where Prometheus runs. Every other namespace, kube-system included, stays closed.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcp-reader-pod-reader
+  namespace: monitoring
+subjects:
+  - kind: ServiceAccount
+    name: mcp-reader
+    namespace: mcp
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: mcp-pod-reader

@@ -1,0 +1,4 @@
+# The audit log that server.py writes as you work (lesson 16). It names you, so it never goes into git.
+audit.jsonl
+# capstone.py's transcripts (lesson 17): everything the model read, logs included.
+transcript-*.jsonl
