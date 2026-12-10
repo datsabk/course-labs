@@ -1,0 +1,15 @@
+Create a Helm chart for our web app in chart/, following AGENTS.md.
+
+The app:
+- image ghcr.io/stefanprodan/podinfo, tag 7.0.0
+- HTTP on container port 9898
+- liveness probe HTTP GET /healthz and readiness probe HTTP GET /readyz, on port 9898
+- 2 replicas
+- requests: cpu 50m, memory 64Mi; limits: cpu 250m, memory 128Mi
+- a ClusterIP Service on port 9898 that sends traffic to container port 9898
+
+Write chart/Chart.yaml, chart/values.yaml, chart/templates/deployment.yaml and
+chart/templates/service.yaml, one at a time. Then run the check "check" and fix
+what it reports until it prints PASS.
+
+Finish with every file you wrote, the result of the check and every value you guessed.

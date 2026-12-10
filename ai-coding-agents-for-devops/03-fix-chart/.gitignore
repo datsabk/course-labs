@@ -1,0 +1,4 @@
+# Made by break.sh and agent-fix.sh: the broken chart, the chart before the last accepted fix, the agent's scratch folder.
+chart/
+chart.prev/
+work/

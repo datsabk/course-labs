@@ -1,0 +1,21 @@
+# Default settings of the web chart. Change them here, or at install time with -f my-values.yaml or --set.
+replicaCount: 2
+
+image:
+  repository: ghcr.io/stefanprodan/podinfo
+  tag: "7.0.0"
+  pullPolicy: IfNotPresent
+
+containerPort: 9898
+
+service:
+  type: ClusterIP
+  port: 9898
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 128Mi

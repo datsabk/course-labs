@@ -1,0 +1,8 @@
+# Made by act, the test step and suggest.py on your laptop, copied by you in lesson 15, or written by
+# ./break-test.sh --tempt in lesson 16: never commit them
+.artifacts/
+suggestion/
+test-report.txt
+fix.patch
+.vars
+__pycache__/

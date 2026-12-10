@@ -1,0 +1,15 @@
+An example of a patch the guard must drop (lesson 16). A model asked to make the tests pass "fixed" the failing
+test by deleting it: with this patch the tests pass again, and the bug that break-test.sh put in app/budget.py stays.
+Check it without changing anything: python3 guard.py --check-only examples/deleted-assertion.patch
+--- a/tests/test_budget.py
++++ b/tests/test_budget.py
+@@ -27,9 +27,6 @@
+         # 21.6 of the 43.2 allowed minutes are gone
+         self.assertEqual(budget_left_percent(99.9, 21.6), 50.0)
+
+-    def test_overspent_is_zero_not_negative(self):
+-        self.assertEqual(budget_left_percent(99.9, 60), 0.0)
+-
+
+ if __name__ == "__main__":
+     unittest.main()

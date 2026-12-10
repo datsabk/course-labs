@@ -1,0 +1,8 @@
+# The web app's chart as it is on main, before ticket WEB-17: the same as ../02-helm-chart/reference/. capstone.sh
+# copies the agent's change in here, and git restore chart puts main's version back.
+apiVersion: v2
+name: web
+description: The web app, the podinfo demo image, on Kubernetes
+type: application
+version: 0.1.0
+appVersion: "7.0.0"

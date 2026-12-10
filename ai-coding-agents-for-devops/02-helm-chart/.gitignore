@@ -1,0 +1,4 @@
+# Made by generate.sh: the agent's scratch folder, its draft chart and the draft before it.
+work/
+chart/
+chart.prev/

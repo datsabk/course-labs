@@ -1,0 +1,18 @@
+# act's options for this lab folder. act reads this file when you run act here, after your own ~/.actrc, so the
+# lab runs the same way on every laptop. act ignores every line that does not start with "-", such as these comments.
+#
+# The runner image for "runs-on: ubuntu-24.04": catthehacker's medium image for act, with git, Node.js (which
+# actions such as upload-artifact need) and Python 3. Naming it here also means act does not ask for a default image.
+-P ubuntu-24.04=ghcr.io/catthehacker/ubuntu:act-24.04
+# Every job joins the lab's own Docker network, where the model server ci-model answers (./model.sh start makes
+# both). act would otherwise use the host's network, which no lab of this course uses.
+--network ci-agent-lab
+# Start act's artifact server, so that the jobs can hand files to each other and to you. Uploads land in .artifacts/.
+--artifact-server-path $PWD/.artifacts
+# Remove the job containers even when a job fails: the test job fails on purpose in lesson 15.
+--rm
+# An empty GITHUB_TOKEN, so that act never borrows your own GitHub CLI login for these jobs.
+-s GITHUB_TOKEN=
+# Do not mount your Docker socket into the jobs, as act does by default: whoever can use it controls Docker on your
+# laptop, and suggest-fix runs code the model wrote (lesson 16). act itself still reaches Docker as usual.
+--container-daemon-socket -

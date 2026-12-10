@@ -1,0 +1,7 @@
+# A chart a person wrote from the same brief (prompt.txt) and rules (AGENTS.md), to compare with the agent's draft.
+apiVersion: v2
+name: web
+description: The web app, the podinfo demo image, on Kubernetes
+type: application
+version: 0.1.0
+appVersion: "7.0.0"

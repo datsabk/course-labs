@@ -1,0 +1,10 @@
+# Files that capstone.sh, make, act and the CI jobs make here. act does not copy ignored files into its job
+# containers, so CI sees chart/ and tests/ as they are on disk, but never work/ or an earlier run's artifacts.
+work/
+.artifacts/
+ci-summary/
+suggestion/
+check-report.txt
+rendered.yaml
+fix.patch
+__pycache__/

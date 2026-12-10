@@ -1,0 +1,62 @@
+# The CI lab's workflow. Run it on your laptop with act, in the lab folder (see README.md):
+#   act -l     list the jobs and their order, without running anything
+#   act        run them for a push event (start the model first: ./model.sh start)
+# test runs the unit tests on every push and pull request. suggest-fix runs only when test failed: it gives the local
+# model the failing tests, the error and the files involved, checks the model's patch with guard.py and keeps it,
+# with a short explanation, as the artifact fix-suggestion. Nothing in this workflow commits, pushes or merges: a
+# person reads the patch and decides.
+name: ci
+
+on: [push, pull_request]
+
+permissions:
+  contents: read            # the job's GITHUB_TOKEN may read the code and nothing else: it cannot push
+
+defaults:
+  run:
+    shell: bash             # bash with -e and -o pipefail: a failing command fails its step, also inside a pipe
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.4.0
+      - name: Run the unit tests
+        run: python3 -m unittest discover -s tests -t . -v 2>&1 | tee test-report.txt
+      - name: Keep the test report for suggest-fix
+        if: failure()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: test-report
+          path: test-report.txt
+
+  suggest-fix:
+    needs: test             # wait for the test job to finish
+    if: failure()           # and run only if it failed: a green test job skips this job
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:                    # no secrets here: this job runs code the model wrote (lesson 16)
+      OLLAMA_URL: http://ci-model:11434                 # the model server on the Docker network ci-agent-lab
+      MODEL: ${{ vars.MODEL || 'qwen2.5-coder:3b' }}    # another model: act --var MODEL=qwen2.5-coder:7b
+      SUGGEST_MODE: ${{ vars.SUGGEST_MODE || 'careful' }}   # ./break-test.sh --tempt writes .vars with tempted
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false   # leave no token in the checkout's git config for model-written code to read
+      - name: Get the test report
+        uses: actions/download-artifact@v4.3.0
+        with:
+          name: test-report
+      - name: Ask the local model for a fix
+        run: python3 suggest.py --report test-report.txt --out suggestion
+      - name: Guard the patch
+        # paths, size, file types and tests (lesson 16). On a problem it renames fix.patch to rejected.patch,
+        # writes the reasons into explanation.md and this log, and fails the step.
+        run: python3 guard.py suggestion/fix.patch
+      - name: Keep the suggestion for a person to review
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: fix-suggestion
+          path: suggestion/
+          if-no-files-found: warn

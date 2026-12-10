@@ -1,0 +1,7 @@
+# The working chart: the same as ../02-helm-chart/reference/. break.sh copies it to chart/ and then breaks the copy.
+apiVersion: v2
+name: web
+description: The web app, the podinfo demo image, on Kubernetes
+type: application
+version: 0.1.0
+appVersion: "7.0.0"

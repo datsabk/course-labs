@@ -1,0 +1,7 @@
+The web app:
+- image ghcr.io/stefanprodan/podinfo, tag 7.0.0
+- HTTP on container port 9898, a port named http
+- liveness probe HTTP GET /healthz and readiness probe HTTP GET /readyz, on port 9898
+- 2 replicas
+- requests: cpu 50m, memory 64Mi; limits: cpu 250m, memory 128Mi
+- a ClusterIP Service on port 9898 that sends traffic to container port 9898

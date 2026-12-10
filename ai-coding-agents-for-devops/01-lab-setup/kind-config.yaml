@@ -1,0 +1,11 @@
+# The kind cluster for every lab of the course: one node running Kubernetes v1.37.0.
+# setup.sh creates it with:  kind create cluster --name agent-lab --config kind-config.yaml --wait 120s
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+networking:
+  # The Kubernetes API server listens on your laptop only, at a random free port on 127.0.0.1.
+  apiServerAddress: "127.0.0.1"
+nodes:
+  - role: control-plane
+    # The default node image of kind v0.33.0, pinned by tag and digest as its release notes list it.
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5

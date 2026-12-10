@@ -1,0 +1,105 @@
+# The capstone's workflow: what CI runs on the pull request. Run it on your laptop with act, in this folder:
+#   act -l                                          list the jobs and their order, without running anything
+#   act pull_request --eventpath pr-event.json      run them as for pull request 17 (stage 5 of capstone.sh)
+# checks runs the Makefile's commands (make validate, then make test) on every push and pull request.
+# suggest-fix runs only when checks failed: the local model proposes a patch to chart/, guard.py checks it, and the
+# suggestion is kept as the artifact fix-suggestion. It needs 04-ci-agent's model server: ../04-ci-agent/model.sh start
+# summary always runs, last: one table with every job's result, in the job summary and as the artifact ci-summary.
+# Nothing in this workflow commits, pushes, merges or deploys: a person reviews, approves and deploys.
+name: ci
+
+on: [push, pull_request]
+
+permissions:
+  contents: read            # the job's GITHUB_TOKEN may read the code and nothing else: it cannot push
+
+defaults:
+  run:
+    shell: bash             # bash with -e and -o pipefail: a failing command fails its step, also inside a pipe
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.4.0
+      - name: Install Helm and kubeconform
+        run: bash ci-tools.sh
+      - name: helm lint and helm template
+        run: |
+          helm lint chart 2>&1 | tee -a check-report.txt
+          helm template web chart > rendered.yaml
+      - name: kubeconform, for Kubernetes 1.37.0
+        run: kubeconform -strict -summary -kubernetes-version 1.37.0 rendered.yaml 2>&1 | tee -a check-report.txt
+      - name: Chart tests
+        run: python3 -m unittest discover -s tests -t . -v 2>&1 | tee -a check-report.txt
+      - name: Keep the check report for suggest-fix
+        if: failure()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: check-report
+          path: check-report.txt
+
+  suggest-fix:
+    needs: checks           # wait for the checks job to finish
+    if: failure()           # and run only if it failed: green checks skip this job
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:                    # no secrets here: this job runs code the model wrote (lesson 16)
+      OLLAMA_URL: http://ci-model:11434                 # 04-ci-agent's model server, on the Docker network ci-agent-lab
+      MODEL: ${{ vars.MODEL || 'qwen2.5-coder:3b' }}
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false   # leave no token in the checkout's git config for model-written code to read
+      - name: Install Helm and kubeconform
+        run: bash ci-tools.sh
+      - name: Get the check report
+        uses: actions/download-artifact@v4.3.0
+        with:
+          name: check-report
+      - name: Ask the local model for a fix
+        run: python3 suggest.py --report check-report.txt --out suggestion
+      - name: Guard the patch
+        # paths, size, file types, tests and the chart's safety settings. On a problem it renames fix.patch to
+        # rejected.patch, writes the reasons into explanation.md and this log, and fails the step.
+        run: python3 guard.py suggestion/fix.patch
+      - name: Keep the suggestion for a person to review
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: fix-suggestion
+          path: suggestion/
+          if-no-files-found: warn
+
+  summary:
+    needs: [checks, suggest-fix]
+    if: always()            # run even when a job before it failed or was skipped
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Write the CI summary
+        env:                # needs.<job>.result is success, failure, cancelled or skipped
+          CHECKS: ${{ needs.checks.result }}
+          SUGGEST: ${{ needs.suggest-fix.result }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then title="pull request #$PR ($HEAD into $BASE)"; else title="$EVENT"; fi
+          {
+            echo "## CI summary: $title"
+            echo
+            echo "| Job | What it does | Result |"
+            echo "| --- | --- | --- |"
+            echo "| checks | helm lint, helm template, kubeconform, chart tests | $CHECKS |"
+            echo "| suggest-fix | an AI patch, guarded, only when checks fail | $SUGGEST |"
+            echo
+            echo "Nothing was merged or deployed: a person reviews the diff and decides."
+          } > ci-summary.md
+          cat ci-summary.md >> "$GITHUB_STEP_SUMMARY"
+          cat ci-summary.md
+      - name: Keep the summary
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: ci-summary
+          path: ci-summary.md
