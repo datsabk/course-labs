@@ -1,0 +1,81 @@
+# The lab's alert rules and Alertmanager routes: extra values for the
+# prometheus-community/prometheus chart 31.2.0 that ../01-lab-setup installed.
+# load-rules.sh applies them on top of the lab's own values:
+#
+#   helm upgrade prometheus prometheus-community/prometheus --version 31.2.0 \
+#     --namespace monitoring --kube-context kind-incident-lab \
+#     --values ../01-lab-setup/monitoring-values.yaml --values alert-rules.yaml
+#
+# The chart writes serverFiles."alerting_rules.yml" to /etc/config/alerting_rules.yml,
+# a file its prometheus.yml already lists under rule_files. Every rule is checked
+# every 15 seconds (evaluation_interval in ../01-lab-setup/monitoring-values.yaml).
+serverFiles:
+  alerting_rules.yml:
+    groups:
+      - name: shop
+        rules:
+          # Errors as shoppers see them. loadgen counts every checkout answer by
+          # code, and "error" when checkout did not answer at all. A crashed
+          # checkout reports nothing itself, so its own metrics could miss it.
+          # Declined payments (402) are a normal answer, not an error.
+          - alert: CheckoutHighErrorRate
+            expr: |
+              sum by (namespace) (rate(shop_loadgen_requests_total{namespace="shop", code=~"5..|error"}[2m]))
+                /
+              sum by (namespace) (rate(shop_loadgen_requests_total{namespace="shop"}[2m]))
+                > 0.05
+            for: 2m
+            labels:
+              severity: page
+              service: checkout
+            annotations:
+              summary: "Checkout fails {{ $value | humanizePercentage }} of orders"
+              description: "Over the last 2 minutes, {{ $value | humanizePercentage }} of the orders loadgen sent to checkout in namespace {{ $labels.namespace }} failed with a 5xx code or got no answer. The limit is 5%. Declined payments (402) do not count."
+              runbook_url: "https://github.com/datsabk/course-labs/blob/main/ai-assisted-incident-response/04-alerts/README.md#runbook-checkouthigherrorrate"
+
+          # Latency from checkout's own histogram: the 95th percentile (p95) of
+          # the time checkout took to answer POST /checkout.
+          - alert: CheckoutHighLatency
+            expr: |
+              histogram_quantile(0.95,
+                sum by (namespace, app, le) (rate(shop_http_request_duration_seconds_bucket{namespace="shop", app="checkout", path="/checkout"}[2m]))
+              ) > 0.5
+            for: 2m
+            labels:
+              severity: page
+              service: checkout
+            annotations:
+              summary: "Checkout p95 latency is {{ $value | humanizeDuration }}"
+              description: "Over the last 2 minutes, 1 in 20 checkout requests in namespace {{ $labels.namespace }} took longer than {{ $value | humanizeDuration }}. The limit is 500ms."
+              runbook_url: "https://github.com/datsabk/course-labs/blob/main/ai-assisted-incident-response/04-alerts/README.md#runbook-checkouthighlatency"
+
+          # Restarts from kube-state-metrics: a counter per container that goes up
+          # each time Kubernetes restarts it. increase() estimates the rise over
+          # 10 minutes, so the value can be a fraction such as 3.2.
+          - alert: ShopPodRestarting
+            expr: increase(kube_pod_container_status_restarts_total{namespace="shop"}[10m]) > 2
+            for: 1m
+            labels:
+              severity: ticket
+            annotations:
+              summary: 'Pod {{ $labels.pod }} restarted about {{ printf "%.0f" $value }} times in 10 minutes'
+              description: 'Container {{ $labels.container }} in pod {{ $labels.pod }} (namespace {{ $labels.namespace }}) keeps restarting, usually a crash loop or an OOM kill. Read its last state and the logs of the run before the restart before you change anything.'
+              runbook_url: "https://github.com/datsabk/course-labs/blob/main/ai-assisted-incident-response/04-alerts/README.md#runbook-shoppodrestarting"
+
+# Alertmanager: the panel. Every alert enters at the root route; the child route
+# sends severity="page" to shop-oncall, and everything else stays with the root's
+# receiver, shop-tickets. A receiver with only a name is a valid placeholder that
+# delivers nothing yet: the next lesson gives shop-oncall a webhook (webhook.yaml). Settings left
+# out here, such as group_wait (10s in the chart), keep the chart's defaults.
+alertmanager:
+  config:
+    route:
+      receiver: shop-tickets
+      group_by: [alertname, namespace]
+      routes:
+        - receiver: shop-oncall
+          matchers:
+            - severity="page"
+    receivers:
+      - name: shop-oncall
+      - name: shop-tickets

@@ -1,0 +1,70 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "metadata": {"resourceVersion": ""},
+  "items": [
+    {
+      "apiVersion": "v1", "kind": "Event",
+      "metadata": {"name": "payment.188f3a2c1b9d4e01", "namespace": "shop", "creationTimestamp": "2026-12-13T14:02:07Z"},
+      "involvedObject": {"apiVersion": "apps/v1", "kind": "Deployment", "name": "payment", "namespace": "shop"},
+      "type": "Normal", "reason": "ScalingReplicaSet",
+      "message": "Scaled down replica set payment-6b7f9c4d8b from 1 to 0",
+      "firstTimestamp": "2026-12-13T14:02:07Z", "lastTimestamp": "2026-12-13T14:02:07Z", "count": 1,
+      "source": {"component": "deployment-controller"}
+    },
+    {
+      "apiVersion": "v1", "kind": "Event",
+      "metadata": {"name": "payment-6b7f9c4d8b-7xk2p.188f3a2c1c0a7b12", "namespace": "shop", "creationTimestamp": "2026-12-13T14:02:07Z"},
+      "involvedObject": {"apiVersion": "v1", "kind": "Pod", "name": "payment-6b7f9c4d8b-7xk2p", "namespace": "shop"},
+      "type": "Normal", "reason": "Killing",
+      "message": "Stopping container app",
+      "firstTimestamp": "2026-12-13T14:02:07Z", "lastTimestamp": "2026-12-13T14:02:07Z", "count": 1,
+      "source": {"component": "kubelet"}
+    },
+    {
+      "apiVersion": "v1", "kind": "Event",
+      "metadata": {"name": "payment.188f3a2c95e27c33", "namespace": "shop", "creationTimestamp": "2026-12-13T14:02:09Z"},
+      "involvedObject": {"apiVersion": "apps/v1", "kind": "Deployment", "name": "payment", "namespace": "shop"},
+      "type": "Normal", "reason": "ScalingReplicaSet",
+      "message": "Scaled up replica set payment-5d8c7b6f4c from 0 to 1",
+      "firstTimestamp": "2026-12-13T14:02:09Z", "lastTimestamp": "2026-12-13T14:02:09Z", "count": 1,
+      "source": {"component": "deployment-controller"}
+    },
+    {
+      "apiVersion": "v1", "kind": "Event",
+      "metadata": {"name": "cart.188f3a8e40b1d244", "namespace": "shop", "creationTimestamp": "2026-12-13T14:09:44Z"},
+      "involvedObject": {"apiVersion": "apps/v1", "kind": "Deployment", "name": "cart", "namespace": "shop"},
+      "type": "Normal", "reason": "ScalingReplicaSet",
+      "message": "Scaled up replica set cart-7c5d8f9b6d from 0 to 1",
+      "firstTimestamp": "2026-12-13T14:09:44Z", "lastTimestamp": "2026-12-13T14:09:44Z", "count": 1,
+      "source": {"component": "deployment-controller"}
+    },
+    {
+      "apiVersion": "v1", "kind": "Event",
+      "metadata": {"name": "payment.188f3a8e40c3a955", "namespace": "shop", "creationTimestamp": "2026-12-13T14:09:44Z"},
+      "involvedObject": {"apiVersion": "apps/v1", "kind": "Deployment", "name": "payment", "namespace": "shop"},
+      "type": "Normal", "reason": "ScalingReplicaSet",
+      "message": "Scaled up replica set payment-6b7f9c4d8b from 0 to 1",
+      "firstTimestamp": "2026-12-13T14:09:44Z", "lastTimestamp": "2026-12-13T14:09:44Z", "count": 1,
+      "source": {"component": "deployment-controller"}
+    },
+    {
+      "apiVersion": "v1", "kind": "Event",
+      "metadata": {"name": "checkout.188f3a8e40d58a66", "namespace": "shop", "creationTimestamp": "2026-12-13T14:09:44Z"},
+      "involvedObject": {"apiVersion": "apps/v1", "kind": "Deployment", "name": "checkout", "namespace": "shop"},
+      "type": "Normal", "reason": "ScalingReplicaSet",
+      "message": "Scaled up replica set checkout-5f9b8c7d6x from 0 to 1",
+      "firstTimestamp": "2026-12-13T14:09:44Z", "lastTimestamp": "2026-12-13T14:09:44Z", "count": 1,
+      "source": {"component": "deployment-controller"}
+    },
+    {
+      "apiVersion": "v1", "kind": "Event",
+      "metadata": {"name": "loadgen.188f3a8e40e74b77", "namespace": "shop", "creationTimestamp": "2026-12-13T14:09:44Z"},
+      "involvedObject": {"apiVersion": "apps/v1", "kind": "Deployment", "name": "loadgen", "namespace": "shop"},
+      "type": "Normal", "reason": "ScalingReplicaSet",
+      "message": "Scaled up replica set loadgen-8d6c5b4f7z from 0 to 1",
+      "firstTimestamp": "2026-12-13T14:09:44Z", "lastTimestamp": "2026-12-13T14:09:44Z", "count": 1,
+      "source": {"component": "deployment-controller"}
+    }
+  ]
+}

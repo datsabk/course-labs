@@ -1,0 +1,20 @@
+# The lab's values for the prometheus-community/prometheus chart, version 31.2.0
+# (Prometheus v3.17.0, with Alertmanager and kube-state-metrics as sub-charts).
+# Anything not set here keeps the chart's default.
+server:
+  global:
+    scrape_interval: 15s      # chart default 1m: 15s lets the lab's alerts fire within minutes
+    evaluation_interval: 15s  # how often alert rules are checked
+  retention: 1d               # keep one day of data: this is a practice lab
+  persistentVolume:
+    enabled: false            # store data inside the pod: a throwaway cluster needs no disk
+alertmanager:
+  enabled: true               # receives firing alerts from Prometheus and routes them
+  persistence:
+    enabled: false
+kube-state-metrics:
+  enabled: true               # turns pod status, restarts and OOM kills into metrics
+prometheus-node-exporter:
+  enabled: false              # machine metrics: not needed in this lab
+prometheus-pushgateway:
+  enabled: false              # for batch jobs: not needed in this lab

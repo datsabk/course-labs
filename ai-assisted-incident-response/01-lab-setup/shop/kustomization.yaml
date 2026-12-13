@@ -1,0 +1,14 @@
+# Builds the shop app for: kubectl apply -k shop/
+# It adds shop.py to the cluster as the ConfigMap shop-code, which every shop
+# pod mounts at /app, and applies shop-app.yaml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - shop-app.yaml
+configMapGenerator:
+  - name: shop-code
+    namespace: shop
+    files:
+      - shop.py
+generatorOptions:
+  disableNameSuffixHash: true  # keep the plain name shop-code

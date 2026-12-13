@@ -1,0 +1,33 @@
+# The alert summariser (summariser.py): a small webhook receiver for Alertmanager.
+# Run ./connect.sh once first: it writes the summariser's read-only token to out/
+# and gives Alertmanager's receiver shop-oncall a webhook to this container.
+#
+#   docker compose up -d summariser     # start it
+#   docker compose logs summariser      # its start-up checks, then one line per alert
+#   docker compose down -v              # stop it and remove the container
+#
+# It runs in the same pinned Python image as the shop app, with no build step:
+# the code is this folder, mounted at /lab.
+services:
+  summariser:
+    image: python:3.14.11-slim
+    container_name: incident-lab-summariser   # the name in webhook.yaml's url
+    command: ["python", "-B", "-u", "/lab/summariser.py"]   # -B: no .pyc files, -u: logs at once
+    working_dir: /lab
+    environment:
+      MODEL: ${MODEL:-llama3.2:3b}                       # the same MODEL variable as the other labs
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}   # your Ollama; Linux: README.md, .env
+      KUBE_API: https://incident-lab-control-plane:6443  # the kind node's API server, on the kind network
+    volumes:
+      - .:/lab                    # in: summariser.py and prompts/; out: summaries.log and out/
+      - ../03-triage:/triage:ro   # redact.py, the redaction rules of lesson 7, read-only
+    ports:
+      - "127.0.0.1:9095:9095"     # for your own checks with curl, on this machine only
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # needed on Linux; Docker Desktop already has the name
+    networks:
+      - kind
+
+networks:
+  kind:
+    external: true   # the Docker network kind created for the cluster: Alertmanager reaches us on it

@@ -1,0 +1,48 @@
+=== 2026-12-13T14:05:20Z | FIRING | CheckoutHighErrorRate | namespace=shop service=checkout severity=page
+Impact: Checkout fails 49.62% of orders in namespace shop: about half of shoppers cannot pay.
+Likely cause: payment answers 500 to about half of its charges since it was redeployed at 14:02 [payment /pay 500=0.475]
+First check: kubectl logs deployment/payment -n shop --tail=20
+--- model llama3.2:3b, 23 s, 0 values redacted, prompt in out/last-prompt.txt
+--- raw alert, as Alertmanager sent it:
+{
+  "annotations": {
+    "description": "Over the last 2 minutes, 49.62% of the orders loadgen sent to checkout in namespace shop failed with a 5xx code or got no answer. The limit is 5%. Declined payments (402) do not count.",
+    "runbook_url": "https://github.com/datsabk/course-labs/blob/main/ai-assisted-incident-response/04-alerts/README.md#runbook-checkouthigherrorrate",
+    "summary": "Checkout fails 49.62% of orders"
+  },
+  "endsAt": "0001-01-01T00:00:00Z",
+  "fingerprint": "3f2a9c41d7e80b65",
+  "generatorURL": "http://prometheus-server (trimmed)",
+  "labels": {
+    "alertname": "CheckoutHighErrorRate",
+    "namespace": "shop",
+    "service": "checkout",
+    "severity": "page"
+  },
+  "startsAt": "2026-12-13T14:04:47.512Z",
+  "status": "firing"
+}
+
+=== 2026-12-13T14:14:57Z | RESOLVED | CheckoutHighErrorRate | namespace=shop service=checkout severity=page
+Resolved: CheckoutHighErrorRate stopped firing at 2026-12-13T14:11:47Z
+--- no model call for a resolved alert
+--- raw alert, as Alertmanager sent it:
+{
+  "annotations": {
+    "description": "Over the last 2 minutes, 5.83% of the orders loadgen sent to checkout in namespace shop failed with a 5xx code or got no answer. The limit is 5%. Declined payments (402) do not count.",
+    "runbook_url": "https://github.com/datsabk/course-labs/blob/main/ai-assisted-incident-response/04-alerts/README.md#runbook-checkouthigherrorrate",
+    "summary": "Checkout fails 5.83% of orders"
+  },
+  "endsAt": "2026-12-13T14:11:47.512Z",
+  "fingerprint": "3f2a9c41d7e80b65",
+  "generatorURL": "http://prometheus-server (trimmed)",
+  "labels": {
+    "alertname": "CheckoutHighErrorRate",
+    "namespace": "shop",
+    "service": "checkout",
+    "severity": "page"
+  },
+  "startsAt": "2026-12-13T14:04:47.512Z",
+  "status": "resolved"
+}
+

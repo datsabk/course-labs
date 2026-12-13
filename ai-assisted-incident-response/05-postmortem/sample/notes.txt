@@ -1,0 +1,9 @@
+2026-12-13T14:02:06Z ran ../04-alerts/break.sh errors: payment gets FAIL_PERCENT=50, a practice fault
+2026-12-13T14:05:58Z read the AI summary in ../04-alerts/summaries.log: likely cause is payment answering 500 since its redeploy
+2026-12-13T14:06:41Z ran kubectl logs deployment/payment -n shop --tail=20: 9 of 20 lines are POST /pay 500 ... charge failed: processor error
+2026-12-13T14:07:35Z ran kubectl describe deployment payment -n shop: StrategyType Recreate, Environment FAIL_PERCENT 50
+2026-12-13T14:08:10Z cause confirmed by the logs and describe: the FAIL_PERCENT=50 change to payment
+2026-12-13T14:08:52Z payment changed just before the errors. Whoever set FAIL_PERCENT=50 forgot to check checkout afterwards.
+2026-12-13T14:09:30Z decision: put the shop back with ../01-lab-setup/reset.sh
+2026-12-13T14:09:41Z ran ../01-lab-setup/reset.sh: shop app reset, every Deployment matches shop/ again
+2026-12-13T14:12:25Z ran kubectl logs deployment/checkout -n shop --tail=3: POST /checkout 200 again

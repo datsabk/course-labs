@@ -1,0 +1,58 @@
+# A read-only identity for the alert summariser. connect.sh applies this file and
+# writes a 24-hour token for it to out/token. With that token the summariser can
+# list the shop's pods and events, and send GET requests to services in namespace
+# monitoring through the API server's service proxy, which is how it queries
+# Prometheus. It cannot create, change or delete anything.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: alert-summariser
+  namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: alert-summariser-read
+  namespace: shop
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "events"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: alert-summariser-read
+  namespace: shop
+subjects:
+  - kind: ServiceAccount
+    name: alert-summariser
+    namespace: monitoring
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: alert-summariser-read
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: alert-summariser-prometheus
+  namespace: monitoring
+rules:
+  - apiGroups: [""]
+    resources: ["services/proxy"]
+    verbs: ["get"]   # GET only: a POST through the proxy would need "create"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: alert-summariser-prometheus
+  namespace: monitoring
+subjects:
+  - kind: ServiceAccount
+    name: alert-summariser
+    namespace: monitoring
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: alert-summariser-prometheus

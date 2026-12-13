@@ -1,0 +1,23 @@
+# Gives Alertmanager's receiver shop-oncall a webhook: it POSTs each notification,
+# as JSON, to the alert summariser (summariser.py, started by compose.yaml).
+# connect.sh applies this file on top of the lab's values and alert-rules.yaml:
+#
+#   helm upgrade prometheus prometheus-community/prometheus --version 31.2.0 \
+#     --namespace monitoring --kube-context kind-incident-lab \
+#     --values ../01-lab-setup/monitoring-values.yaml --values alert-rules.yaml --values webhook.yaml
+#
+# Helm merges maps from several values files but replaces a list whole, so both
+# receivers are written out again here. The routes in alert-rules.yaml stay as they
+# are: severity="page" still goes to shop-oncall, everything else to shop-tickets.
+#
+# incident-lab-summariser is the summariser's container name on the Docker network
+# kind. kind lets pods use Docker's DNS, so Alertmanager's pod can resolve it.
+alertmanager:
+  config:
+    receivers:
+      - name: shop-oncall
+        webhook_configs:
+          - url: http://incident-lab-summariser:9095/alert
+            send_resolved: true   # also post when the alert stops firing (the default, written out)
+            max_alerts: 10        # at most 10 alerts in one notification
+      - name: shop-tickets
