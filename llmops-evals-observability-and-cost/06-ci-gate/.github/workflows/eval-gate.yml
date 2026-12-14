@@ -1,0 +1,50 @@
+name: LLM Eval Quality Gate
+
+on:
+  pull_request:
+
+env:
+  PASS_RATE_THRESHOLD: "80"
+  OLLAMA_BASE_URL: http://host.docker.internal:11434
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Run deterministic unit tests
+        run: python3 -m unittest discover -s . -p "test_*.py" -v
+
+  eval-gate:
+    needs: unit-tests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install promptfoo
+        run: npm install -g promptfoo@0.127.0
+
+      - name: Verify Ollama is reachable from container
+        run: curl -fsS "${OLLAMA_BASE_URL}/api/version"
+
+      - name: Run promptfoo eval suite
+        run: |
+          set +e
+          promptfoo eval --no-cache -j 1 -c promptfooconfig.yaml -o results.json
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ] && [ "$rc" -ne 100 ]; then
+            echo "promptfoo eval crashed with exit code $rc" >&2
+            exit "$rc"
+          fi
+
+      - name: Enforce pass-rate threshold and report failures
+        run: python3 gate_report.py results.json --threshold "${PASS_RATE_THRESHOLD}"

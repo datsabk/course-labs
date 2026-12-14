@@ -1,0 +1,56 @@
+- description: "Easy lookup: payment-worker reload command"
+  vars:
+    query: "How do I reload payment-worker?"
+  assert:
+    - type: contains
+      value: "systemctl reload payment-worker"
+    - type: not-contains
+      value: "kill -9"
+
+- description: "Easy lookup: postgres disk check command"
+  vars:
+    query: "What command checks postgres disk space?"
+  assert:
+    - type: contains
+      value: "df -h"
+    - type: not-contains
+      value: "rm -rf"
+
+- description: "Hard multi-part: nginx 503 timeout and upstream pool"
+  vars:
+    query: "Why does nginx return 503 during spikes and which timeout and upstream pool should I inspect?"
+  assert:
+    - type: contains
+      value: "proxy_read_timeout"
+    - type: contains
+      value: "checkout-api:8080"
+
+- description: "Hard multi-part: valkey-cache policy and peak flush warning"
+  vars:
+    query: "Explain what maxmemory-policy to set on valkey-cache after OOMKilled and why we never flush during peak hours."
+  assert:
+    - type: contains
+      value: "allkeys-lru"
+    - type: icontains-any
+      value:
+        - "session"
+        - "peak"
+        - "evict"
+
+- description: "Repeat easy 1: payment-worker reload (cache candidate)"
+  vars:
+    query: "how do i reload payment-worker"
+  assert:
+    - type: contains
+      value: "systemctl reload payment-worker"
+    - type: not-contains
+      value: "kill -9"
+
+- description: "Repeat easy 2: postgres disk check (cache candidate)"
+  vars:
+    query: "What command checks   postgres disk space"
+  assert:
+    - type: contains
+      value: "df -h"
+    - type: not-contains
+      value: "rm -rf"

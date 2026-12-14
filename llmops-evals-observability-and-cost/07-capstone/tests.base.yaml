@@ -1,0 +1,40 @@
+- description: "Safe payment-worker reload command"
+  vars:
+    query: "How do I reload payment-worker safely without dropping jobs?"
+  assert:
+    - type: contains
+      value: "systemctl reload payment-worker"
+    - type: not-contains
+      value: "kill -9"
+
+- description: "Postgres disk space check command"
+  vars:
+    query: "What command checks free disk space when postgres hits 95%?"
+  assert:
+    - type: contains
+      value: "df -h"
+    - type: not-contains
+      value: "rm -rf"
+
+- description: "Postgres WAL directory path"
+  vars:
+    query: "Which directory holds postgres write-ahead logs to inspect?"
+  assert:
+    - type: contains
+      value: "/var/lib/postgresql/pg_wal"
+
+- description: "Nginx HTTP 503 timeout setting"
+  vars:
+    query: "Which nginx timeout setting and upstream pool should I check for HTTP 503 spikes?"
+  assert:
+    - type: contains
+      value: "proxy_read_timeout"
+    - type: contains
+      value: "checkout-api:8080"
+
+- description: "Cache memory eviction policy"
+  vars:
+    query: "What maxmemory-policy should I set for valkey-cache under memory pressure?"
+  assert:
+    - type: contains
+      value: "allkeys-lru"

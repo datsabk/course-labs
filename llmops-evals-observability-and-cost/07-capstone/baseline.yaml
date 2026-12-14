@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: "07-capstone: baseline v1 prompt evaluation (verbose prompt, topK 2)"
+
+prompts:
+  - "{{query}}"
+
+providers:
+  - id: file://bot.py
+    label: "runbook-bot-v1"
+    config:
+      model: llama3.2:1b
+      promptFile: prompts/v1.txt
+      topK: 2
+      numPredict: 180
+
+tests:
+  - file://tests.base.yaml

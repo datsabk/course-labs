@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: "05-optimise baseline: larger model, verbose prompt, top-k 2, uncapped output, no cache"
+
+prompts:
+  - "{{query}}"
+
+providers:
+  - id: file://bot.py
+    label: "baseline"
+    config:
+      baseUrl: http://127.0.0.1:11434
+      cache: false
+      promptStyle: verbose
+      topK: 2
+      route: false
+      largeModel: qwen2.5:1.5b
+
+tests:
+  - file://tests.yaml

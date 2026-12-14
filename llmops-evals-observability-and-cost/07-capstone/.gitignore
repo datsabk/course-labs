@@ -1,0 +1,7 @@
+.env
+.venv/
+.promptfoo/
+__pycache__/
+results-*.json
+failed_traces.jsonl
+trace_ids.json

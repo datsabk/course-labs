@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: "01-lab-setup smoke test: point promptfoo at both local Ollama models"
+
+prompts:
+  - "Answer in one short sentence: what HTTP status code means service unavailable?"
+
+providers:
+  - id: ollama:chat:llama3.2:1b
+    config:
+      baseUrl: http://127.0.0.1:11434
+      temperature: 0.0
+  - id: ollama:chat:qwen2.5:1.5b
+    config:
+      baseUrl: http://127.0.0.1:11434
+      temperature: 0.0
+
+tests:
+  - description: "Smoke test: both local models answer the HTTP 503 question"
+    assert:
+      - type: contains
+        value: "503"

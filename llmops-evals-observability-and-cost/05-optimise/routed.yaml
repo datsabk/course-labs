@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: "05-optimise routed: cache + concise prompt + num_predict 100 + difficulty routing"
+
+prompts:
+  - "{{query}}"
+
+providers:
+  - id: file://bot.py
+    label: "routed"
+    config:
+      baseUrl: http://127.0.0.1:11434
+      cache: true
+      cacheTtlSeconds: 3600
+      promptStyle: concise
+      topK: 1
+      numPredict: 100
+      route: true
+      smallModel: llama3.2:1b
+      largeModel: qwen2.5:1.5b
+
+tests:
+  - file://tests.yaml

@@ -1,0 +1,5 @@
+.venv/
+.cache/
+.promptfoo/
+__pycache__/
+results-*.json

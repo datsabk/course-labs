@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: "07-capstone: active runbook bot eval suite (local and CI)"
+
+prompts:
+  - "{{query}}"
+
+providers:
+  - id: file://bot.py
+    label: "runbook-bot-v2"
+    config:
+      model: llama3.2:1b
+      topK: 1
+      numPredict: 90
+
+tests:
+  - file://tests.yaml

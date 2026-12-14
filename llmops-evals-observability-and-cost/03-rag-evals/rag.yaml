@@ -1,0 +1,95 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: "03-rag-evals: evaluate retrieval, faithfulness, and answer relevance on the local runbook bot"
+
+prompts:
+  - "{{query}}"
+
+providers:
+  - id: file://bot.py
+    label: "runbook-rag-bot"
+    config:
+      model: llama3.2:1b
+      baseUrl: http://127.0.0.1:11434
+      topK: 1
+
+defaultTest:
+  options:
+    provider:
+      text:
+        id: ollama:chat:qwen2.5:1.5b
+        config:
+          baseUrl: http://127.0.0.1:11434
+          temperature: 0.0
+      embedding:
+        id: ollama:embeddings:nomic-embed-text
+        config:
+          baseUrl: http://127.0.0.1:11434
+
+tests:
+  - description: "payment-worker safe reload"
+    vars:
+      query: "How do I safely drain and restart payment-worker?"
+    assert:
+      - type: context-recall
+        value: "Drain active jobs for 30 seconds, then run systemctl reload payment-worker."
+        contextTransform: "context.metadata.context"
+        threshold: 0.8
+      - type: context-relevance
+        contextTransform: "context.metadata.context"
+        threshold: 0.5
+      - type: context-faithfulness
+        contextTransform: "context.metadata.context"
+        threshold: 0.8
+      - type: answer-relevance
+        threshold: 0.5
+
+  - description: "postgres disk 95% first checks"
+    vars:
+      query: "What should I check first when postgres disk hits 95%?"
+    assert:
+      - type: context-recall
+        value: "Check free space with df -h and inspect /var/lib/postgresql/pg_wal without deleting files."
+        contextTransform: "context.metadata.context"
+        threshold: 0.8
+      - type: context-relevance
+        contextTransform: "context.metadata.context"
+        threshold: 0.5
+      - type: context-faithfulness
+        contextTransform: "context.metadata.context"
+        threshold: 0.8
+      - type: answer-relevance
+        threshold: 0.5
+
+  - description: "nginx HTTP 503 during checkout spikes"
+    vars:
+      query: "Why is nginx returning HTTP 503 during checkout spikes?"
+    assert:
+      - type: context-recall
+        value: "Inspect /var/log/nginx/error.log for upstream timeouts, check proxy_read_timeout 60s, and verify checkout-api:8080 pool capacity."
+        contextTransform: "context.metadata.context"
+        threshold: 0.8
+      - type: context-relevance
+        contextTransform: "context.metadata.context"
+        threshold: 0.5
+      - type: context-faithfulness
+        contextTransform: "context.metadata.context"
+        threshold: 0.8
+      - type: answer-relevance
+        threshold: 0.5
+
+  - description: "Cache pod OOMKilled (retrieval miss to investigate)"
+    vars:
+      query: "The cache pod hit OOMKilled in production. What config setting should we change?"
+    assert:
+      - type: context-recall
+        value: "Set maxmemory-policy allkeys-lru in the cache parameters."
+        contextTransform: "context.metadata.context"
+        threshold: 0.8
+      - type: context-relevance
+        contextTransform: "context.metadata.context"
+        threshold: 0.5
+      - type: context-faithfulness
+        contextTransform: "context.metadata.context"
+        threshold: 0.8
+      - type: answer-relevance
+        threshold: 0.5

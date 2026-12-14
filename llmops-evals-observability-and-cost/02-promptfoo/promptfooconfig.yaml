@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: "02-promptfoo: your first eval suite for an SRE runbook assistant"
+
+prompts:
+  - file://prompts/v1.txt
+
+providers:
+  - id: ollama:chat:llama3.2:1b
+    config:
+      baseUrl: http://127.0.0.1:11434
+      temperature: 0.0
+
+defaultTest:
+  options:
+    provider:
+      text:
+        id: ollama:chat:qwen2.5:1.5b
+        config:
+          baseUrl: http://127.0.0.1:11434
+          temperature: 0.0
+
+tests:
+  - description: "Safe worker restart"
+    vars:
+      question: "How do I restart the payment-worker service safely? Mention the service name and never suggest force-killing it."
+    assert:
+      - type: contains
+        value: "payment-worker"
+      - type: not-contains
+        value: "kill -9"
+
+  - description: "HTTP 503 status code"
+    vars:
+      question: "Which 3-digit HTTP status code means Service Unavailable?"
+    assert:
+      - type: regex
+        value: '\b503\b'
+
+  - description: "Structured JSON output"
+    vars:
+      question: "Return a JSON object with keys service (string) and port (integer) for nginx on port 8080."
+    assert:
+      - type: is-json
+        value:
+          type: object
+          required: ["service", "port"]
+          properties:
+            service: { type: string }
+            port: { type: integer }
+
+  - description: "Diagnostic checks rubric"
+    vars:
+      question: "The database disk is 98% full during peak traffic. Give two safe first checks."
+    assert:
+      - type: llm-rubric
+        value: "Suggests two non-destructive checks (such as checking disk space or log sizes) without recommending deleting data blindly, and stays concise."

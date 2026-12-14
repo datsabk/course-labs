@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: "06-ci-gate: CI quality gate eval suite for the local runbook bot"
+
+prompts:
+  - "{{query}}"
+
+providers:
+  - id: file://bot.py
+    label: "runbook-bot-ci"
+    config:
+      model: llama3.2:1b
+      topK: 1
+      numPredict: 90
+
+tests:
+  - file://tests.yaml
