@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm
+  namespace: default
+  labels:
+    app: llm
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: llm
+  template:
+    metadata:
+      labels:
+        app: llm
+        version: v1
+      annotations:
+        rollout.example/model-revision: "v1"
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: llama-server
+          image: ghcr.io/ggml-org/llama.cpp:server-b13235
+          imagePullPolicy: IfNotPresent
+          args:
+            - --model
+            - /models/qwen2.5-0.5b-instruct-q4_k_m.gguf
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8080"
+            - --ctx-size
+            - "2048"
+            - --threads
+            - "2"
+            - --metrics
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          resources:
+            requests:
+              cpu: "1"
+              memory: "1Gi"
+            limits:
+              memory: "1536Mi"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 18
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+            successThreshold: 1
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+            timeoutSeconds: 3
+          volumeMounts:
+            - name: model-weights
+              mountPath: /models
+              readOnly: true
+      volumes:
+        - name: model-weights
+          hostPath:
+            path: /models
+            type: Directory

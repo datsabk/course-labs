@@ -1,0 +1,166 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Active & Queued Requests",
+      "description": "Live in-flight and deferred requests on llama-server slots. Add a proxy or vLLM to measure HTTP request rate per second.",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(llamacpp:requests_processing{service=\"llm\"})",
+          "legendFormat": "processing",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(llamacpp:requests_deferred{service=\"llm\"})",
+          "legendFormat": "queued (deferred)",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "lineWidth": 2, "fillOpacity": 15 }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Generation Latency per Token (s)",
+      "description": "Average time per predicted token from llamacpp counters. llama-server does not emit native latency histogram buckets; use a proxy or vLLM for p95/p99 histograms.",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(llamacpp:tokens_predicted_seconds_total{service=\"llm\"}[1m])) / clamp_min(sum(rate(llamacpp:tokens_predicted_total{service=\"llm\"}[1m])), 0.001)",
+          "legendFormat": "avg s/token (output)",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(llamacpp:prompt_seconds_total{service=\"llm\"}[1m])) / clamp_min(sum(rate(llamacpp:prompt_tokens_total{service=\"llm\"}[1m])), 0.001)",
+          "legendFormat": "avg s/token (prompt)",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": { "lineWidth": 2, "fillOpacity": 10 },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 0.25 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Tokens per Second",
+      "description": "Output (predicted) and input (prompt) token throughput averaged over 1 minute.",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(llamacpp:tokens_predicted_total{service=\"llm\"}[1m]))",
+          "legendFormat": "predicted tok/s",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(llamacpp:prompt_tokens_total{service=\"llm\"}[1m]))",
+          "legendFormat": "prompt tok/s",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "lineWidth": 2, "fillOpacity": 15 }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "KEDA Replicas (Desired vs Available)",
+      "description": "Tracks Deployment replica count driven by KEDA alongside ready pods.",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "kube_deployment_spec_replicas{namespace=\"default\",deployment=\"llm\"}",
+          "legendFormat": "desired",
+          "refId": "A"
+        },
+        {
+          "expr": "kube_deployment_status_replicas_available{namespace=\"default\",deployment=\"llm\"}",
+          "legendFormat": "available",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "custom": { "lineWidth": 2, "drawStyle": "line", "lineInterpolation": "stepAfter" }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Pod Restarts (5m increase)",
+      "description": "Spikes here flag OOMKills or failed liveness probes while load rises.",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"default\",pod=~\"llm-.*\"}[5m])) or vector(0)",
+          "legendFormat": "restarts",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "tags": ["llm", "inference", "kubernetes"],
+  "templating": { "list": [] },
+  "time": { "from": "now-15m", "to": "now" },
+  "title": "LLM Inference Latency & Throughput",
+  "uid": "llm-inference-latency",
+  "version": 1
+}

@@ -1,0 +1,16 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: llm
+  namespace: default
+  labels:
+    app: llm
+spec:
+  selector:
+    matchLabels:
+      app: llm
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 10s
+      scrapeTimeout: 5s

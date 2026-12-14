@@ -1,0 +1,35 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: llm-inference-alerts
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: llm-inference
+      interval: 30s
+      rules:
+        - alert: LLMHighTimePerToken
+          expr: |
+            (
+              rate(llamacpp:tokens_predicted_seconds_total{service="llm"}[2m])
+              /
+              clamp_min(rate(llamacpp:tokens_predicted_total{service="llm"}[2m]), 0.001)
+            ) > 0.25
+          for: 2m
+          labels:
+            severity: warning
+            service: llm
+          annotations:
+            summary: "LLM generation time per token above 250ms"
+            description: "Average generation time per token exceeded 0.25s for 2 minutes on svc/llm. Check active requests, pod replicas, and CPU throttling."
+        - alert: LLMPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="default",pod=~"llm-.*"}[10m]) > 0
+          for: 1m
+          labels:
+            severity: warning
+            service: llm
+          annotations:
+            summary: "LLM pod restarted in the last 10 minutes"
+            description: "At least one llm pod restarted. Inspect kubectl describe pod for OOMKilled or probe failures."

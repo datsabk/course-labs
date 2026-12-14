@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm
+  namespace: default
+  labels:
+    app: llm
+spec:
+  type: ClusterIP
+  selector:
+    app: llm
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
