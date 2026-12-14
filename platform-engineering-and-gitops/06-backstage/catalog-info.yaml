@@ -1,0 +1,53 @@
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: storefront
+  description: Customer-facing web storefront for the platform lab
+spec:
+  owner: guests
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: web-http-api
+  description: HTTP endpoints served by the web component
+spec:
+  type: openapi
+  lifecycle: experimental
+  owner: guests
+  system: storefront
+  definition: |
+    openapi: "3.0.0"
+    info:
+      title: Web Lab API
+      version: "1.0.0"
+    paths:
+      /:
+        get:
+          summary: Landing page served by nginx
+          responses:
+            "200":
+              description: OK
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: web
+  description: Sample web service deployed from the local Gitea apps repository
+  tags:
+    - nginx
+    - gitops
+  links:
+    - url: http://127.0.0.1:3000/labadmin/apps
+      title: Source Repository (Gitea)
+      icon: code
+    - url: http://127.0.0.1:3000/labadmin/apps/src/branch/main/README.md
+      title: Repository Docs
+      icon: docs
+spec:
+  type: website
+  lifecycle: experimental
+  owner: guests
+  system: storefront
+  providesApis:
+    - web-http-api

@@ -1,0 +1,87 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: python-service-template
+  title: Python Service Template
+  description: Creates a minimal Python HTTP service with Dockerfile, Kubernetes manifests, and catalog-info.yaml, publishes it to local Gitea, and registers it in the catalog.
+  tags:
+    - python
+    - service
+    - golden-path
+spec:
+  owner: guests
+  type: service
+
+  parameters:
+    - title: Service details
+      required:
+        - name
+        - description
+        - owner
+      properties:
+        name:
+          title: Service name
+          type: string
+          description: Lowercase name used for the repository, container image, and catalog entry (for example, orders).
+          pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          maxLength: 63
+          ui:autofocus: true
+        description:
+          title: Description
+          type: string
+          description: One sentence explaining what this service does.
+        owner:
+          title: Owner
+          type: string
+          description: Team or group responsible for this service.
+          default: guests
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter:
+              kind: Group
+
+    - title: Repository location
+      required:
+        - repoOwner
+      properties:
+        repoOwner:
+          title: Gitea owner
+          type: string
+          description: Local Gitea organization that will own the new repository (created by install-template.sh).
+          default: lab-services
+
+  steps:
+    - id: fetchSkeleton
+      name: Fetch and render skeleton
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          repoOwner: ${{ parameters.repoOwner }}
+
+    - id: publishGitea
+      name: Publish repository to Gitea
+      action: publish:gitea
+      input:
+        repoUrl: 127.0.0.1:3000?owner=${{ parameters.repoOwner }}&repo=${{ parameters.name }}
+        description: ${{ parameters.description }}
+        defaultBranch: main
+        repoVisibility: public
+
+    - id: registerCatalog
+      name: Register in software catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publishGitea.output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: Source Repository (Gitea)
+        url: ${{ steps.publishGitea.output.remoteUrl }}
+      - title: Open in Catalog
+        icon: catalog
+        entityRef: ${{ steps.registerCatalog.output.entityRef }}

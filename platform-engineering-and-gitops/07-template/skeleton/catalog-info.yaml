@@ -1,0 +1,20 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ${{ values.name }}
+  description: ${{ values.description }}
+  annotations:
+    gitea.com/project-slug: ${{ values.repoOwner }}/${{ values.name }}
+  tags:
+    - python
+    - service
+    - golden-path
+  links:
+    - url: http://127.0.0.1:3000/${{ values.repoOwner }}/${{ values.name }}
+      title: Source Repository (Gitea)
+      icon: code
+spec:
+  type: service
+  lifecycle: experimental
+  owner: ${{ values.owner }}
+  system: storefront

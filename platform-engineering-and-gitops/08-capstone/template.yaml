@@ -1,0 +1,90 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: python-service-deployed-template
+  title: Deployed Service Template (Capstone)
+  description: Creates a service repository with Kubernetes manifests, catalog-info.yaml, and an Argo CD Application, publishes it to Gitea, registers it in Backstage, and deploys it to kind.
+  tags:
+    - golden-path
+    - argocd
+    - gitops
+    - capstone
+spec:
+  owner: guests
+  type: service
+
+  parameters:
+    - title: Service details
+      required:
+        - name
+        - description
+        - owner
+      properties:
+        name:
+          title: Service name
+          type: string
+          description: Lowercase name used for the repository, namespace, Argo CD app, and catalog entry (for example, payments).
+          pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          maxLength: 63
+          ui:autofocus: true
+        description:
+          title: Description
+          type: string
+          description: One sentence explaining what this service does.
+        owner:
+          title: Owner
+          type: string
+          description: Team or group responsible for this service.
+          default: guests
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter:
+              kind: Group
+
+    - title: Repository location
+      required:
+        - repoOwner
+      properties:
+        repoOwner:
+          title: Gitea organization
+          type: string
+          description: Local Gitea organization watched by the platform-services ApplicationSet.
+          default: platform-services
+
+  steps:
+    - id: fetchSkeleton
+      name: Fetch and render skeleton
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          repoOwner: ${{ parameters.repoOwner }}
+
+    - id: publishGitea
+      name: Publish repository to Gitea
+      action: publish:gitea
+      input:
+        repoUrl: 127.0.0.1:3000?owner=${{ parameters.repoOwner }}&repo=${{ parameters.name }}
+        description: ${{ parameters.description }}
+        defaultBranch: main
+        repoVisibility: public
+
+    - id: registerCatalog
+      name: Register in software catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publishGitea.output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: Source Repository (Gitea)
+        url: ${{ steps.publishGitea.output.remoteUrl }}
+      - title: Open in Catalog
+        icon: catalog
+        entityRef: ${{ steps.registerCatalog.output.entityRef }}
+      - title: Open in Argo CD
+        url: https://127.0.0.1:8080/applications/argocd/${{ parameters.name }}

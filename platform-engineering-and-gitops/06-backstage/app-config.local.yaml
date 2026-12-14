@@ -1,0 +1,37 @@
+# Local overrides for the Backstage lab app.
+# Uses port 3001 for the frontend so it does not collide with Gitea on port 3000.
+app:
+  title: Platform Lab Portal
+  baseUrl: http://127.0.0.1:3001
+
+backend:
+  baseUrl: http://127.0.0.1:7007
+  listen:
+    port: 7007
+    host: 127.0.0.1
+  cors:
+    origin: http://127.0.0.1:3001
+  reading:
+    allow:
+      - host: 127.0.0.1:3000
+  auth:
+    # Local-only dummy token for register.sh in this laptop lab.
+    externalAccess:
+      - type: static
+        options:
+          token: lab-local-catalog-token
+          subject: lab-register-script
+
+integrations:
+  gitea:
+    - host: 127.0.0.1:3000
+      baseUrl: http://127.0.0.1:3000
+
+catalog:
+  rules:
+    - allow: [Component, System, API, Resource, Location, Group]
+
+auth:
+  environment: development
+  providers:
+    guest: {}

@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dev
+resources:
+  - ../../base
+replicas:
+  - name: demo-web
+    count: 1
+images:
+  - name: nginx
+    newTag: 1.28.3-alpine
+labels:
+  - pairs:
+      env: dev
+    includeSelectors: false
+    includeTemplates: true

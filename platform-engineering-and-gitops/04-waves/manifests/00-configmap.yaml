@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: waves-app-config
+  labels:
+    app: waves-app
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+data:
+  APP_ENV: "local"
+  DB_SCHEMA_VERSION: "1"
