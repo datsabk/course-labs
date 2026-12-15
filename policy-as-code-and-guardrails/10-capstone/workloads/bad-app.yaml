@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample-service
+  namespace: capstone-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      component: web
+  template:
+    metadata:
+      labels:
+        component: web
+    spec:
+      hostPID: true
+      containers:
+        - name: web
+          image: nginx:1.28.2-alpine
+          ports:
+            - containerPort: 80
+          securityContext:
+            privileged: true

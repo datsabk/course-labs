@@ -1,0 +1,28 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-app-label
+  annotations:
+    policies.kyverno.io/title: Require App Label
+    policies.kyverno.io/category: Best Practices
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      Require every Deployment to set a non-empty app label under metadata.labels.
+spec:
+  validationFailureAction: Audit
+  background: true
+  rules:
+    - name: check-app-label
+      match:
+        any:
+          - resources:
+              kinds:
+                - Deployment
+      validate:
+        message: >-
+          Missing required label `app`. Add `metadata.labels.app` with your
+          service name (for example, `app: billing-api`) and re-run `kubectl apply`.
+        pattern:
+          metadata:
+            labels:
+              app: "?*"

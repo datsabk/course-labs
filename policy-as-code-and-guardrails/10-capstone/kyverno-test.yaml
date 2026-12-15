@@ -1,0 +1,116 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: capstone-starter-guardrails
+policies:
+  - policies/require-app-label.yaml
+  - policies/disallow-privileged-containers.yaml
+  - policies/disallow-host-namespaces.yaml
+  - policies/require-run-as-nonroot.yaml
+  - policies/require-requests-limits.yaml
+  - policies/restrict-image-registries.yaml
+  - policies/disallow-latest-tag.yaml
+resources:
+  - policies/tests/bad-deploy.yaml
+  - policies/tests/good-deploy.yaml
+  - policies/tests/bad-pod.yaml
+  - policies/tests/good-pod.yaml
+  - policies/tests/bad-latest-pod.yaml
+  - policies/tests/bad-untagged-pod.yaml
+results:
+  - policy: require-app-label
+    rule: check-app-label
+    resources:
+      - bad-deploy
+    kind: Deployment
+    result: fail
+  - policy: require-app-label
+    rule: check-app-label
+    resources:
+      - good-deploy
+    kind: Deployment
+    result: pass
+  - policy: disallow-privileged-containers
+    rule: privileged-containers
+    resources:
+      - bad-pod
+    kind: Pod
+    result: fail
+  - policy: disallow-privileged-containers
+    rule: privileged-containers
+    resources:
+      - good-pod
+    kind: Pod
+    result: pass
+  - policy: disallow-host-namespaces
+    rule: host-namespaces
+    resources:
+      - bad-pod
+    kind: Pod
+    result: fail
+  - policy: disallow-host-namespaces
+    rule: host-namespaces
+    resources:
+      - good-pod
+    kind: Pod
+    result: pass
+  - policy: require-run-as-nonroot
+    rule: run-as-non-root
+    resources:
+      - bad-pod
+    kind: Pod
+    result: fail
+  - policy: require-run-as-nonroot
+    rule: run-as-non-root
+    resources:
+      - good-pod
+    kind: Pod
+    result: pass
+  - policy: require-requests-limits
+    rule: validate-resources
+    resources:
+      - bad-pod
+    kind: Pod
+    result: fail
+  - policy: require-requests-limits
+    rule: validate-resources
+    resources:
+      - good-pod
+    kind: Pod
+    result: pass
+  - policy: restrict-image-registries
+    rule: validate-registries
+    resources:
+      - bad-pod
+    kind: Pod
+    result: fail
+  - policy: restrict-image-registries
+    rule: validate-registries
+    resources:
+      - good-pod
+    kind: Pod
+    result: pass
+  - policy: disallow-latest-tag
+    rule: require-image-tag
+    resources:
+      - bad-untagged-pod
+    kind: Pod
+    result: fail
+  - policy: disallow-latest-tag
+    rule: require-image-tag
+    resources:
+      - good-pod
+    kind: Pod
+    result: pass
+  - policy: disallow-latest-tag
+    rule: validate-image-tag
+    resources:
+      - bad-latest-pod
+    kind: Pod
+    result: fail
+  - policy: disallow-latest-tag
+    rule: validate-image-tag
+    resources:
+      - good-pod
+    kind: Pod
+    result: pass

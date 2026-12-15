@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-pod
+  namespace: lab-apps
+spec:
+  containers:
+    - name: web
+      image: nginx:1.28.2-alpine
+      ports:
+        - containerPort: 80
+      securityContext:
+        privileged: true

@@ -1,0 +1,31 @@
+apiVersion: kyverno.io/v2
+kind: PolicyException
+metadata:
+  name: legacy-app-privileged-exception
+  namespace: kyverno
+  labels:
+    owner-team: payments
+    exception-scope: single-resource
+  annotations:
+    policies.kyverno.io/owner: "payments-lead@example.com"
+    policies.kyverno.io/approver: "platform-security@example.com"
+    policies.kyverno.io/ticket: "SEC-1420"
+    policies.kyverno.io/expires: "2027-03-31"
+    policies.kyverno.io/reason: "Temporary exemption while legacy-app migrates to a non-privileged image"
+spec:
+  exceptions:
+    - policyName: disallow-privileged-containers
+      ruleNames:
+        - privileged-containers
+        - autogen-privileged-containers
+  match:
+    any:
+      - resources:
+          kinds:
+            - Deployment
+            - Pod
+          namespaces:
+            - payments
+          names:
+            - legacy-app
+            - legacy-app-*

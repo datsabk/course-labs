@@ -1,0 +1,121 @@
+name: Policy Checks
+
+on:
+  pull_request:
+    paths:
+      - "manifests/**"
+      - "terraform/**"
+      - "policies/**"
+      - "policy/**"
+      - "kyverno-test.yaml"
+      - ".github/workflows/policy-checks.yml"
+
+permissions:
+  contents: read
+
+env:
+  KYVERNO_VERSION: v1.19.2
+  CONFTEST_VERSION: 0.71.1
+
+jobs:
+  lint:
+    name: Lint manifests and policies
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate YAML and JSON syntax
+        run: |
+          python3 -c '
+          import json, pathlib, sys
+          for path in sorted(pathlib.Path("terraform").glob("*.json")):
+              json.loads(path.read_text(encoding="utf-8"))
+              print("JSON ok:", path)
+          try:
+              import yaml
+          except ImportError:
+              print("PyYAML not installed; skipping YAML parse")
+              sys.exit(0)
+          for pattern in ("manifests/*.yaml", "policies/*.yaml", "kyverno-test.yaml"):
+              for path in sorted(pathlib.Path(".").glob(pattern)):
+                  list(yaml.safe_load_all(path.read_text(encoding="utf-8")))
+                  print("YAML ok:", path)
+          '
+
+  unit-tests:
+    name: Policy unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Kyverno CLI
+        run: |
+          BIN_DIR="${RUNNER_TEMP:-/tmp}/policy-bin"
+          mkdir -p "$BIN_DIR"
+          curl -sSL "https://github.com/kyverno/kyverno/releases/download/${KYVERNO_VERSION}/kyverno-cli_${KYVERNO_VERSION}_linux_x86_64.tar.gz" -o /tmp/kyverno.tar.gz
+          tar -zxf /tmp/kyverno.tar.gz -C "$BIN_DIR" kyverno
+          chmod 0755 "$BIN_DIR/kyverno"
+          echo "$BIN_DIR" >> "$GITHUB_PATH"
+          "$BIN_DIR/kyverno" version
+
+      - name: Run Kyverno policy tests
+        run: kyverno test .
+
+  kyverno-check:
+    name: Kyverno CLI check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Kyverno CLI
+        run: |
+          BIN_DIR="${RUNNER_TEMP:-/tmp}/policy-bin"
+          mkdir -p "$BIN_DIR"
+          curl -sSL "https://github.com/kyverno/kyverno/releases/download/${KYVERNO_VERSION}/kyverno-cli_${KYVERNO_VERSION}_linux_x86_64.tar.gz" -o /tmp/kyverno.tar.gz
+          tar -zxf /tmp/kyverno.tar.gz -C "$BIN_DIR" kyverno
+          chmod 0755 "$BIN_DIR/kyverno"
+          echo "$BIN_DIR" >> "$GITHUB_PATH"
+          "$BIN_DIR/kyverno" version
+
+      - name: Validate Kubernetes manifests
+        run: kyverno apply policies/require-labels.yaml policies/disallow-privileged-containers.yaml --resource manifests/deployment.yaml
+
+  conftest-check:
+    name: conftest Terraform check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install conftest
+        run: |
+          BIN_DIR="${RUNNER_TEMP:-/tmp}/policy-bin"
+          mkdir -p "$BIN_DIR"
+          curl -sSL "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" -o /tmp/conftest.tar.gz
+          tar -zxf /tmp/conftest.tar.gz -C "$BIN_DIR" conftest
+          chmod 0755 "$BIN_DIR/conftest"
+          echo "$BIN_DIR" >> "$GITHUB_PATH"
+          "$BIN_DIR/conftest" --version
+
+      - name: Validate Terraform plan JSON
+        run: conftest test terraform/plan.json -p policy/terraform
+
+  policy-check:
+    name: policy-check
+    needs: [lint, unit-tests, kyverno-check, conftest-check]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all policy jobs to pass
+        run: |
+          echo "lint=${{ needs.lint.result }}"
+          echo "unit-tests=${{ needs.unit-tests.result }}"
+          echo "kyverno-check=${{ needs.kyverno-check.result }}"
+          echo "conftest-check=${{ needs.conftest-check.result }}"
+          test "${{ needs.lint.result }}" = "success"
+          test "${{ needs.unit-tests.result }}" = "success"
+          test "${{ needs.kyverno-check.result }}" = "success"
+          test "${{ needs.conftest-check.result }}" = "success"

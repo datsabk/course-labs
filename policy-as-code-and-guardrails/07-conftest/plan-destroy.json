@@ -1,0 +1,29 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.8",
+  "resource_changes": [
+    {
+      "address": "null_resource.primary_db",
+      "mode": "managed",
+      "type": "null_resource",
+      "name": "primary_db",
+      "provider_name": "registry.terraform.io/hashicorp/null",
+      "change": {
+        "actions": ["delete"],
+        "before": {
+          "triggers": {
+            "owner": "platform",
+            "environment": "prod",
+            "public_access": "false",
+            "size": "medium",
+            "protected": "true"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    }
+  ]
+}

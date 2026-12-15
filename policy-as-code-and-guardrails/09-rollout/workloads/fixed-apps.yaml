@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: legacy-worker
+  namespace: payments
+  labels:
+    app: legacy-worker
+    service: legacy-worker
+    team: payments
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      service: legacy-worker
+  template:
+    metadata:
+      labels:
+        app: legacy-worker
+        service: legacy-worker
+        team: payments
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: worker
+          image: docker.io/nginxinc/nginx-unprivileged:1.28-alpine
+          ports:
+            - containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: promo-banner
+  namespace: frontend
+  labels:
+    app: promo-banner
+    service: promo-banner
+    team: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      service: promo-banner
+  template:
+    metadata:
+      labels:
+        app: promo-banner
+        service: promo-banner
+        team: frontend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: banner
+          image: docker.io/nginxinc/nginx-unprivileged:1.28-alpine
+          ports:
+            - containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi

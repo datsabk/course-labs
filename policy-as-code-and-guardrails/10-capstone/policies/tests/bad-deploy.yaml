@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bad-deploy
+  namespace: capstone-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      component: api
+  template:
+    metadata:
+      labels:
+        component: api
+    spec:
+      hostPID: true
+      containers:
+        - name: web
+          image: untrusted.example/web:1.0
+          securityContext:
+            privileged: true

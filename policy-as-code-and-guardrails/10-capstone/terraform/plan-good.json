@@ -1,0 +1,22 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.8",
+  "resource_changes": [
+    {
+      "address": "null_resource.payments_db",
+      "type": "null_resource",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "triggers": {
+            "owner": "payments",
+            "environment": "staging",
+            "public_access": "false",
+            "size": "medium"
+          }
+        }
+      }
+    }
+  ]
+}

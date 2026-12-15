@@ -1,0 +1,127 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing-api
+  namespace: payments
+  labels:
+    app: billing-api
+    team: payments
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: billing-api
+  template:
+    metadata:
+      labels:
+        app: billing-api
+        team: payments
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: api
+          image: docker.io/nginxinc/nginx-unprivileged:1.28-alpine
+          ports:
+            - containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: legacy-worker
+  namespace: payments
+  labels:
+    service: legacy-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      service: legacy-worker
+  template:
+    metadata:
+      labels:
+        service: legacy-worker
+    spec:
+      containers:
+        - name: worker
+          image: nginx:1.28.2-alpine
+          ports:
+            - containerPort: 80
+          securityContext:
+            privileged: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-ui
+  namespace: frontend
+  labels:
+    app: web-ui
+    team: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web-ui
+  template:
+    metadata:
+      labels:
+        app: web-ui
+        team: frontend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: web
+          image: docker.io/nginxinc/nginx-unprivileged:1.28-alpine
+          ports:
+            - containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: promo-banner
+  namespace: frontend
+  labels:
+    service: promo-banner
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      service: promo-banner
+  template:
+    metadata:
+      labels:
+        service: promo-banner
+    spec:
+      containers:
+        - name: banner
+          image: nginx:1.28.2-alpine
+          ports:
+            - containerPort: 80

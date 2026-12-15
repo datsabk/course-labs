@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: minimal-pod
+  namespace: team-a
+spec:
+  containers:
+    - name: web
+      image: docker.io/nginxinc/nginx-unprivileged:1.28-alpine
+      ports:
+        - containerPort: 8080

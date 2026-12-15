@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bad-app
+  namespace: lab-apps
+  labels:
+    service: bad-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      service: bad-app
+  template:
+    metadata:
+      labels:
+        service: bad-app
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.28.2-alpine
+          ports:
+            - containerPort: 80

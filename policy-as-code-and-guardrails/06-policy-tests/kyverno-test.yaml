@@ -1,0 +1,50 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: platform-guardrails-tests
+policies:
+  - policies/require-labels.yaml
+  - policies/require-requests-limits.yaml
+  - policies/disallow-privileged-containers.yaml
+resources:
+  - resources/good-deploy.yaml
+  - resources/bad-deploy.yaml
+  - resources/good-pod.yaml
+  - resources/bad-pod.yaml
+results:
+  - policy: require-app-label
+    rule: check-app-label
+    resources:
+      - good-deploy
+    kind: Deployment
+    result: pass
+  - policy: require-app-label
+    rule: check-app-label
+    resources:
+      - bad-deploy
+    kind: Deployment
+    result: fail
+  - policy: require-requests-limits
+    rule: validate-resources
+    resources:
+      - good-pod
+    kind: Pod
+    result: pass
+  - policy: require-requests-limits
+    rule: validate-resources
+    resources:
+      - bad-pod
+    kind: Pod
+    result: fail
+  - policy: disallow-privileged-containers
+    rule: privileged-containers
+    resources:
+      - good-pod
+    kind: Pod
+    result: pass
+  - policy: disallow-privileged-containers
+    rule: privileged-containers
+    resources:
+      - bad-pod
+    kind: Pod
+    result: fail

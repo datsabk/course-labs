@@ -1,0 +1,35 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: ci-policy-unit-tests
+policies:
+  - policies/require-labels.yaml
+  - policies/disallow-privileged-containers.yaml
+resources:
+  - policies/tests/good-deploy.yaml
+  - policies/tests/bad-deploy.yaml
+results:
+  - policy: require-app-label
+    rule: check-app-label
+    resources:
+      - good-deploy
+    kind: Deployment
+    result: pass
+  - policy: require-app-label
+    rule: check-app-label
+    resources:
+      - bad-deploy
+    kind: Deployment
+    result: fail
+  - policy: disallow-privileged-containers
+    rule: autogen-privileged-containers
+    resources:
+      - good-deploy
+    kind: Deployment
+    result: pass
+  - policy: disallow-privileged-containers
+    rule: autogen-privileged-containers
+    resources:
+      - bad-deploy
+    kind: Deployment
+    result: fail

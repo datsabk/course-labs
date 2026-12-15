@@ -1,0 +1,56 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: mutate-pod-defaults
+  annotations:
+    policies.kyverno.io/title: Mutate Pod Defaults
+    policies.kyverno.io/description: >-
+      Adds default labels, allowPrivilegeEscalation: false, and baseline
+      CPU/memory requests when a Pod omits them.
+spec:
+  rules:
+    - name: add-default-labels
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kube-public
+                - kube-node-lease
+                - kyverno
+      mutate:
+        patchStrategicMerge:
+          metadata:
+            labels:
+              +(managed-by): "kyverno"
+              +(environment): "dev"
+    - name: add-default-container-settings
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kube-public
+                - kube-node-lease
+                - kyverno
+      mutate:
+        patchStrategicMerge:
+          spec:
+            containers:
+              - (name): "*"
+                securityContext:
+                  +(allowPrivilegeEscalation): false
+                resources:
+                  requests:
+                    +(cpu): "50m"
+                    +(memory): "64Mi"
